@@ -1049,6 +1049,10 @@ let dbgFrames=0, dbgHits=0, decMs=0, perFrame=0, dbgT=0, mainBusy=false, noBitma
 // ROI: once QRs are found, later frames are cut to the box around them (plus a margin) so the decoder
 // works on fewer pixels; every 8th frame and after 1.2 s without a hit it looks at the whole picture again.
 let roi=null, roiBoxes=[], roiHit=0;
+// Auto scale: QRs on a 4K picture are bigger than the decoder needs, and decoding time grows with the
+// pixel count. Every 8th frame is read at full size as the yardstick; the other frames are shrunk step
+// by step while they still read as many QRs as the yardstick, and grown back when they start to miss.
+let adaptK=1, refCnt=0, scCnt=0, scN=0;
 const newRx=()=>({sid:null,K:0,B:0,len:0,dec:null,t0:0,done:false,seedMin:Infinity,seedMax:-Infinity,win:[]});
 rx=newRx();
 if(!isSend()) initWorker();
@@ -1073,7 +1077,7 @@ function setButtons(){
 if(canScreen){ $('screen').hidden=false; setButtons(); $('rname').textContent=IDLE_TEXT(); }
 async function begin(kind, s){
   if(importing){ s.getTracks().forEach(track=>track.stop()); return false; }
-  stream=s; src=kind; document.body.dataset.src=kind; roi=null; roiBoxes=[]; frameNo=0;
+  stream=s; src=kind; document.body.dataset.src=kind; roi=null; roiBoxes=[]; frameNo=0; adaptK=1; refCnt=0; scCnt=0; scN=0; perFrame=0; decMs=0; decTimes=[];
   video.srcObject=stream; await video.play();
   if(stream!==s) return false;
   scanning=true; lastHit=Date.now(); quietWarned=false; setButtons();
@@ -1162,9 +1166,10 @@ function scan(){
       let sx=0,sy=0,sw=vw,sh=vh;
       if(!full){ sx=roi.x; sy=roi.y; sw=roi.w; sh=roi.h; }
       // wasm reads every QR at full camera resolution (4K included); the js fallback reads one QR, so it gets a small picture
-      const k=Math.min(1,(wkReady?3840:1280)/Math.max(sw,sh)), ow=Math.max(1,Math.round(sw*k)), oh=Math.max(1,Math.round(sh*k));
-      const meta={sx,sy,k}, capture=stream;
-      lastW=ow;
+      const ref = frameNo%8===0 || !wkReady;
+      const k=Math.min(1,(wkReady?3840:1280)/Math.max(sw,sh))*(ref?1:adaptK), ow=Math.max(1,Math.round(sw*k)), oh=Math.max(1,Math.round(sh*k));
+      const meta={sx,sy,k,ref}, capture=stream;
+      if(!ref) lastW=ow;
       dbgFrames++;
       if(ent){
         let job;
@@ -1191,7 +1196,7 @@ function scan(){
     if(Date.now()-dbgT>500){ dbgT=Date.now();
       const now=performance.now(); decTimes=decTimes.filter(t=>t>now-2000);
       const nw=readyWorkers().length;
-      $('dbg').textContent=`${wkReady?'wasm×'+nw:wkState==='loading'?'js (wasm 로딩)':'js'} · ${lastW}px${roi?' · 영역 고정':''} · ${decMs.toFixed(0)}ms · 해독 ${(decTimes.length/2).toFixed(1)}/초 · 프레임당 QR ${perFrame.toFixed(1)}`;
+      $('dbg').textContent=`${wkReady?'wasm×'+nw:wkState==='loading'?'js (wasm 로딩)':'js'} · ${lastW}px${adaptK<0.99?' (축소 '+Math.round(adaptK*100)+'%)':''}${roi?' · 영역 고정':''} · ${decMs.toFixed(0)}ms · 해독 ${(decTimes.length/2).toFixed(1)}/초 · 프레임당 QR ${perFrame.toFixed(1)}`;
       if(src==='screen' && !rx.done){
         const quiet=Date.now()-lastHit>5000;
         if(quiet&&!quietWarned){ quietWarned=true; hint('5초 넘게 QR이 안 보여요. 송신 쪽이 재생 중인지, VDI 창이 최소화되지 않았는지 확인하세요.',true); }
@@ -1228,6 +1233,17 @@ function onDecoded(r,meta){
   decMs = decMs ? decMs*0.85+r.ms*0.15 : r.ms;
   decTimes.push(performance.now());
   if(meta && src) noteBoxes(r.pos,meta);
+  if(meta && src && wkReady){
+    const n=r.texts.length;
+    if(meta.ref){ refCnt = refCnt ? refCnt*0.7+n*0.3 : n; }
+    else if(refCnt>=1){
+      scCnt+=n; scN++;
+      if(scN>=4){ const avg=scCnt/scN;
+        if(avg>=refCnt*0.95) adaptK=Math.max(0.3,adaptK*0.8);
+        else if(avg<refCnt*0.9) adaptK=Math.min(1,adaptK*1.25);
+        scCnt=0; scN=0; }
+    }
+  }
   if(r.texts.length){ lastHit=Date.now(); dbgHits+=r.texts.length; perFrame = perFrame ? perFrame*0.9+r.texts.length*0.1 : r.texts.length; }
   r.texts.forEach(text=>onText(text));
 }
