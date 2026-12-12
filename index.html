@@ -272,7 +272,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
       <div class="presets" id="presets">
         <button type="button" data-ver="20" data-ec="M" data-grid="1x1" data-fps="8" aria-pressed="false"><b>안정</b><small>V20 · M<br>1장 · 8/초</small></button>
         <button type="button" data-ver="30" data-ec="L" data-grid="3x2" data-fps="10" aria-pressed="true"><b>카메라 고속</b><small>V30 · L<br>6장 · 10/초</small></button>
-        <button type="button" data-ver="30" data-ec="L" data-grid="4x2" data-fps="10" aria-pressed="false"><b>카메라 최대</b><small>V30 · L<br>8장 · 10/초 · 4K</small></button>
+        <button type="button" data-ver="30" data-ec="L" data-grid="4x2" data-fps="12" aria-pressed="false"><b>카메라 최대</b><small>V30 · L<br>8장 · 12/초 · 4K</small></button>
         <button type="button" data-ver="40" data-ec="L" data-grid="5x2" data-fps="10" data-px="1" aria-pressed="false"><b>화면 읽기</b><small>V40 · L<br>10장 · 10/초 · VDI</small></button>
       </div>
       <p class="hint">항상 <b style="color:var(--ink);font-weight:500">전체화면</b>으로 트세요. <b style="color:var(--ink);font-weight:500">카메라 고속</b>은 폰을 세로로 들어도 됩니다. <b style="color:var(--ink);font-weight:500">카메라 최대</b>는 폰을 가로로 눕혀 거치대에 고정하고 받기 화면의 4K를 켜야 합니다. <b style="color:var(--ink);font-weight:500">화면 읽기</b>는 같은 PC의 VDI 창을 읽을 때 씁니다. 폰의 포착률이 90% 아래로 떨어지면 속도를 내리고, 그래도 낮으면 한 단계 아래 모드로 바꾸세요. 놓친 장을 기다릴 필요 없이 틀어두면 됩니다.</p>
@@ -1250,7 +1250,7 @@ let roi=null, roiBoxes=[], roiHit=0;
 // Auto scale: QRs on a 4K picture are bigger than the decoder needs, and decoding time grows with the
 // pixel count. Every 8th frame is read at full size as the yardstick; the other frames are shrunk step
 // by step while they still read as many QRs as the yardstick, and grown back when they start to miss.
-let adaptK=1, refCnt=0, scCnt=0, scN=0, junkSince=0, junkWarned=false;
+let adaptK=1, refCnt=0, scCnt=0, scN=0, adaptChgT=0, probeFrom=0, noProbeUntil=0, junkSince=0, junkWarned=false;
 const newRx=()=>({sid:null,K:0,B:0,len:0,dec:null,t0:0,done:false,seedMin:Infinity,seedMax:-Infinity,win:[]});
 rx=newRx();
 if(!isSend()) initWorker();
@@ -1275,7 +1275,7 @@ function setButtons(){
 if(canScreen){ $('screen').hidden=false; setButtons(); $('rname').textContent=IDLE_TEXT(); }
 async function begin(kind, s){
   if(importing){ s.getTracks().forEach(track=>track.stop()); return false; }
-  stream=s; src=kind; document.body.dataset.src=kind; roi=null; roiBoxes=[]; frameNo=0; lastFrameAt=0; stutters=[]; adaptK=1; refCnt=0; scCnt=0; scN=0; perFrame=0; decMs=0; decTimes=[];
+  stream=s; src=kind; document.body.dataset.src=kind; roi=null; roiBoxes=[]; frameNo=0; lastFrameAt=0; stutters=[]; adaptChgT=0; probeFrom=0; noProbeUntil=0; adaptK=1; refCnt=0; scCnt=0; scN=0; perFrame=0; decMs=0; decTimes=[];
   video.srcObject=stream; await video.play();
   if(stream!==s) return false;
   scanning=true; lastHit=Date.now(); quietWarned=false; setButtons();
@@ -1457,9 +1457,16 @@ function onDecoded(r,meta){
     if(meta.ref){ refCnt = refCnt ? refCnt*0.7+n*0.3 : n; }
     else if(refCnt>=1){
       scCnt+=n; scN++;
-      if(scN>=4){ const avg=scCnt/scN;
-        if(avg>=refCnt*0.95) adaptK=Math.max(0.3,adaptK*0.8);
-        else if(avg<refCnt*0.9) adaptK=Math.min(1,adaptK*1.25);
+      if(scN>=4){ const avg=scCnt/scN, now=performance.now();
+        if(probeFrom){                                   // judging a trial shrink: keep it unless reads dropped
+          if(avg<refCnt*0.9){ adaptK=probeFrom; noProbeUntil=now+10000; }
+          probeFrom=0; adaptChgT=now;
+        }
+        else if(avg>=refCnt*0.95){ adaptK=Math.max(0.3,adaptK*0.8); adaptChgT=now; }
+        else if(avg<refCnt*0.9){ adaptK=Math.min(1,adaptK*1.25); adaptChgT=now; }
+        // stuck in between for 3 s: try one step smaller anyway (an early unlucky miss shouldn't pin the
+        // size for the whole transfer); if reads drop it steps back and waits 10 s before trying again
+        else if(now-adaptChgT>3000 && now>noProbeUntil && adaptK>0.3){ probeFrom=adaptK; adaptK=Math.max(0.3,adaptK*0.8); adaptChgT=now; }
         scCnt=0; scN=0; }
     }
   }
