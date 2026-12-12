@@ -148,7 +148,7 @@ input[type=range]{width:100%;accent-color:var(--accent);margin:8px 0}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;font-family:var(--mono);font-size:12px}
 .stats span{display:flex;flex-direction:column;gap:2px}
 .stats span em{font-style:normal;color:var(--mute)}
-.summary .btn{height:48px;font-size:15px}
+.summary .btn,.prepbtn{height:48px;font-size:15px;flex:none}
 
 .stage{position:relative;flex:1 1 auto;min-height:0;background:#000;border-radius:16px;overflow:hidden}
 .stage canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);image-rendering:pixelated;background:#fff;border-radius:6px;display:block}
@@ -274,6 +274,8 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
       <span class="hint" id="cliphint"></span>
     </div>
 
+    <button class="btn primary prepbtn" id="prep" disabled>QR 만들기</button>
+
     <div class="step">
       <div class="head"><span class="eyebrow">2 · 전송 모드</span><a href="#" id="detailtoggle">세부 설정</a></div>
       <div class="presets" id="presets">
@@ -313,7 +315,6 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
         <span><em>QR</em><span id="s-count">—</span></span>
         <span><em>예상</em><span id="s-time">—</span></span>
       </div>
-      <button class="btn primary" id="prep">QR 만들기</button>
       <p class="hint" id="prepinfo"></p>
     </div>
   </aside>
@@ -330,7 +331,6 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
     </div>
     <div class="transport">
       <button class="btn light" id="play" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" id="playicon"><path d="M7 4v16l13-8z"/></svg><span id="playlabel">전체화면 재생</span> <kbd>Space</kbd></button>
-      <button class="btn" id="qrexport" disabled>QR 묶음 다운로드</button>
       <div class="speed">
         <label for="fps">속도</label>
         <input type="range" id="fps" min="1" max="30" value="10">
@@ -819,7 +819,12 @@ function blockSize(ver,ec){ let n=HDR+TRAIL+1; while(MAGIC.length+1+b45len(n+1)<
 let tx=null, seq=0, shown=null, queue=[], playing=false, timer=null, pumpT=null, drawTimes=[], calib=null, modPx=0;
 let sourceVersion=0, preparedVersion=-1, exporting=false;
 
-function updateExportButton(){ $('qrexport').disabled=exporting || preparedVersion!==sourceVersion; }
+// QR 만들기 is live only when there is something new to build: a source, and the QRs on screen are not from it
+// with the current settings (any new source or settings change bumps sourceVersion)
+let preparing=false;
+const hasSource=()=>!!(calib||bigText!==null||$('text').value.trim()||$('file').files.length);
+function updatePrepButton(){ $('prep').disabled=preparing||!hasSource()||preparedVersion===sourceVersion; }
+function updateExportButton(){ queueMicrotask(updatePrepButton); }
 function invalidateExport(){
   sourceVersion++;
   if(!exporting) $('exportinfo').textContent='';
@@ -832,7 +837,7 @@ function syncPresets(){
   const v=$('ver').value, e=$('ec').value, g=$('grid').value, f=$('fps').value;
   $('presets').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.ver===v&&b.dataset.ec===e&&b.dataset.grid===g&&b.dataset.fps===f));
 }
-function staleNote(){ invalidateExport(); if(tx){ $('prepinfo').textContent='설정이 바뀌었습니다 — QR을 다시 만드세요.'; $('prepinfo').className='hint'; } }
+function staleNote(){ invalidateExport(); if(tx){ $('prepinfo').textContent='설정 변경됨 — QR을 다시 만드세요.'; $('prepinfo').className='hint'; } }
 $('presets').querySelectorAll('button').forEach(b=>b.onclick=()=>{ $('ver').value=b.dataset.ver; $('ec').value=b.dataset.ec; $('grid').value=b.dataset.grid; setFps(b.dataset.fps); syncPresets(); staleNote(); });
 $('ver').onchange=$('ec').onchange=$('grid').onchange=()=>{ syncPresets(); staleNote(); };
 $('fps').oninput=()=>{ setFps($('fps').value); syncPresets(); };
@@ -945,8 +950,8 @@ $('calib').onclick=()=>{
   clearBigText(); clearFile();
   const d=new Uint8Array(5*1024*1024); for(let o=0;o<d.length;o+=65536) crypto.getRandomValues(d.subarray(o,o+65536));
   calib={name:'calibration.bin', data:d};
-  drop.classList.add('has'); $('dropname').textContent='테스트 패턴 (무작위 5 MB)'; $('dropsub').textContent='폰의 포착률·처리량을 보며 모드를 고르세요';
-  prepare();
+  drop.classList.add('has'); $('dropname').textContent='테스트 패턴 (무작위 5 MB)'; $('dropsub').textContent='포착률·속도 측정용';
+  runPrep();
 };
 
 async function loadSource(){
@@ -1041,7 +1046,8 @@ async function prepare(){
   updateExportButton();
   return true;
 }
-$('prep').onclick=prepare;
+async function runPrep(){ preparing=true; updatePrepButton(); try{ return await prepare(); } finally{ preparing=false; updatePrepButton(); } }
+$('prep').onclick=runPrep;
 
 function symbolText(seed, transfer=tx, payload=ltEncode(transfer.blocks,transfer.sid,seed)){
   const end=HDR+transfer.B, u=new Uint8Array(end+TRAIL), dv=new DataView(u.buffer);
@@ -1065,46 +1071,6 @@ function drawQrGrid(qs,c,r,Q,GAP){
   return cv;
 }
 
-$('qrexport').onclick=async()=>{
-  if(exporting || preparedVersion!==sourceVersion) return;
-  const transfer=tx, version=preparedVersion, info=$('exportinfo');
-  exporting=true;
-  updateExportButton();
-  info.className='hint';
-  info.textContent='QR 묶음을 만드는 중…';
-  try{
-    const zip=new JSZip(), decoder=new LTDecoder(transfer.sid,transfer.K);
-    const png=document.createElement('canvas'), g=png.getContext('2d'), scale=4;
-    let count=0;
-    // Export ordinary AQ3 symbols until the receiver can reconstruct every block.
-    while(decoder.known<transfer.K){
-      if(count>=transfer.K*4+64 || count>=65535) throw new Error('복원에 필요한 QR을 묶음에 담지 못했습니다.');
-      const seed=count, payload=ltEncode(transfer.blocks,transfer.sid,seed);
-      decoder.add(seed,payload);
-      const qr=qrEncode(symbolText(seed,transfer,payload),transfer.ver,transfer.ec,seed);
-      const frame=drawQrGrid([qr],1,1,4,0);
-      png.width=frame.width*scale;
-      png.height=frame.height*scale;
-      g.imageSmoothingEnabled=false;
-      g.drawImage(frame,0,0,png.width,png.height);
-      const blob=await new Promise(resolve=>png.toBlob(resolve,'image/png'));
-      if(!blob) throw new Error('PNG 이미지를 만들지 못했습니다.');
-      count++;
-      zip.file('qr-'+String(count).padStart(5,'0')+'.png',new Uint8Array(await blob.arrayBuffer()));
-      if(count%10===0) info.textContent=`QR ${count}장 생성 · 복원 블록 ${decoder.known}/${transfer.K}`;
-    }
-    info.textContent='ZIP을 만드는 중…';
-    const blob=await zip.generateAsync({type:'blob',compression:'STORE'});
-    downloadBlob(blob,transfer.name+'.qr.zip');
-    info.textContent=version===sourceVersion ? `QR ${count}장 · ${fmtBytes(blob.size)}` : '';
-  }catch(e){
-    info.className='hint err';
-    info.textContent='QR 묶음 생성 실패 · '+(e.message||e);
-  }finally{
-    exporting=false;
-    updateExportButton();
-  }
-};
 // integer device-pixel scale so every module is the same width on screen.
 // The QRs get the biggest scale that fits; the overlays (labels, counter, close button) must then fit in the
 // black bands above/below. If they don't, they fold into a compact form ('tight'); only if even that doesn't
