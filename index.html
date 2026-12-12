@@ -234,7 +234,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
 .wkpick{margin:0 0 12px}
 .wkrow{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mute)}
 .seg{display:flex;flex:1;border:1px solid var(--border);border-radius:8px;overflow:hidden}
-.seg button{flex:1;border:0;background:none;color:var(--mute);padding:7px 0;font-size:13px}
+.seg button{flex:1;border:0;background:none;color:var(--mute);padding:7px 0;font-size:13px;min-width:0}
 .seg button+button{border-left:1px solid var(--border)}
 .seg button[aria-pressed=true]{background:#12201b;color:var(--accent);font-weight:600}
 .seg button:disabled{opacity:.35}
@@ -287,7 +287,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
         <button type="button" data-ver="25" data-ec="L" data-grid="5x2" data-fps="20" aria-pressed="false"><b>도전</b><small>V25 · L<br>10장 · 20/초 · 폰 쿨러</small></button>
         <button type="button" data-ver="40" data-ec="L" data-grid="5x2" data-fps="10" data-px="1" aria-pressed="false"><b>화면 읽기</b><small>V40 · L<br>10장 · 10/초 · VDI</small></button>
       </div>
-      <p class="hint">항상 <b style="color:var(--ink);font-weight:500">전체화면</b>으로 트세요. <b style="color:var(--ink);font-weight:500">카메라 고속</b>은 폰을 세로로 들어도 됩니다. <b style="color:var(--ink);font-weight:500">카메라 최대</b>는 폰을 가로로 눕혀 거치대에 고정하세요. <b style="color:var(--ink);font-weight:500">쿨러</b>는 카메라 최대와 같은 배치를 초당 20장으로 넘깁니다. 폰에 쿨러를 붙였을 때 쓰고, 받는 폰의 해독기를 4개 이상으로 두세요. <b style="color:var(--ink);font-weight:500">도전</b>은 조금 작은 QR 10개를 같은 속도로 넘기는 시험 모드입니다. 받기 화면의 4K는 꺼 두는 게 빠르고 폰도 덜 뜨거워집니다(QR이 너무 작게 찍힐 때만 켜세요). <b style="color:var(--ink);font-weight:500">화면 읽기</b>는 같은 PC의 VDI 창을 읽을 때 씁니다. 폰의 포착률이 90% 아래로 떨어지면 속도를 내리고, 그래도 낮으면 한 단계 아래 모드로 바꾸세요. 놓친 장을 기다릴 필요 없이 틀어두면 됩니다.</p>
+      <p class="hint">항상 <b style="color:var(--ink);font-weight:500">전체화면</b>으로 트세요. <b style="color:var(--ink);font-weight:500">카메라 고속</b>은 폰을 세로로 들어도 됩니다. <b style="color:var(--ink);font-weight:500">카메라 최대</b>는 폰을 가로로 눕혀 거치대에 고정하세요. <b style="color:var(--ink);font-weight:500">쿨러</b>는 카메라 최대와 같은 배치를 초당 20장으로 넘깁니다. 폰에 쿨러를 붙였을 때 쓰고, 받는 폰의 해독기를 4개 이상(시험에서는 6개가 가장 빨랐음)으로 두세요. <b style="color:var(--ink);font-weight:500">도전</b>은 조금 작은 QR 10개를 같은 속도로 넘기는 시험 모드입니다. 받기 화면의 4K는 꺼 두는 게 빠르고 폰도 덜 뜨거워집니다(QR이 너무 작게 찍힐 때만 켜세요). <b style="color:var(--ink);font-weight:500">화면 읽기</b>는 같은 PC의 VDI 창을 읽을 때 씁니다. 폰의 포착률이 90% 아래로 떨어지면 속도를 내리고, 그래도 낮으면 한 단계 아래 모드로 바꾸세요. 놓친 장을 기다릴 필요 없이 틀어두면 됩니다.</p>
       <div class="detail" id="detail" hidden>
         <label class="field">QR 버전
           <select id="ver">
@@ -389,7 +389,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
       <input type="file" id="qrfiles" accept=".zip,.png,.jpg,.jpeg,.webp,application/zip,image/png,image/jpeg,image/webp" multiple hidden>
     </div>
     <div class="wkpick">
-      <div class="wkrow"><span>해독기</span><div class="seg" id="wkseg"><button type="button" data-n="3">3개</button><button type="button" data-n="4">4개</button><button type="button" data-n="5">5개</button><button type="button" data-n="6">6개</button></div></div>
+      <div class="wkrow"><span>해독기</span><div class="seg" id="wkseg"><button type="button" data-n="3">3개</button><button type="button" data-n="4">4개</button><button type="button" data-n="5">5개</button><button type="button" data-n="6">6개</button><button type="button" data-n="7">7개</button><button type="button" data-n="8">8개</button></div></div>
       <p id="wkhint"></p>
     </div>
     <div class="foot">
@@ -1225,7 +1225,7 @@ postMessage({id:d.id,texts,pos,ms:performance.now()-t});};`;
     const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
     let wasm=null;
     if(inlWasm){ const bin=atob(inlWasm); wasm=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) wasm[i]=bin.charCodeAt(i); }
-    const forced=+new URLSearchParams(location.search).get('workers'), n=forced>0?Math.min(8,forced):Math.max(1,Math.min(wkWant,(navigator.hardwareConcurrency||2)-1));   // 3 by default; 4 pays off only on a cooled phone
+    const n=wkNow();   // 3 by default; more only pays off on a cooled phone
     wkState='loading';
     for(let k=0;k<n;k++){
       const ent={w:new Worker(url),ready:false,off:false,pend:new Map()};
@@ -1259,7 +1259,7 @@ async function decodeImage(canvas,img){
 // ---------- RECEIVER ----------
 let stream=null, scanning=false, rx=null, resultBlob=null, resultName='', resultText=null, uiQueued=false;
 let importing=false, testing=false;
-let wkWant=Math.min(6,Math.max(3,+localStorage.getItem('qr-workers')||3)), avgDec=0;
+let wkWant=Math.min(8,Math.max(3,+localStorage.getItem('qr-workers')||3)), avgDec=0;
 let hiRes=localStorage.getItem('qr-hires')==='1';   // 1080p unless 4K is turned on: 4K capture heats the phone and wasn't faster in tests
 const video=$('video'), work=document.createElement('canvas'), wg=work.getContext('2d',{willReadFrequently:true});
 let dbgFrames=0, dbgHits=0, decMs=0, perFrame=0, dbgT=0, mainBusy=false, noBitmap=false, frameNo=0, decTimes=[], lastW=0;
@@ -1275,7 +1275,6 @@ let lastSplit=0, tileOn=localStorage.getItem('qr-tile')==='1';
 let adaptK=1, refCnt=0, scCnt=0, scN=0, adaptChgT=0, probeFrom=0, noProbeUntil=0, junkSince=0, junkWarned=false;
 const newRx=()=>({sid:null,K:0,B:0,len:0,dec:null,t0:0,done:false,seedMin:Infinity,seedMax:-Infinity,win:[]});
 rx=newRx();
-if(!isSend()) initWorker();
 
 function setTileUI(){ $('tilebtn').textContent='분할 해독 '+(tileOn?'켬':'끔'); }
 setTileUI();
@@ -1285,10 +1284,13 @@ setHiresUI();
 $('hires').onclick=()=>{ hiRes=!hiRes; localStorage.setItem('qr-hires',hiRes?'1':'0'); setHiresUI(); if(scanning&&src==='cam'){ stopCam(); $('start').click(); } };
 const WK_TIP={3:'기본. 쿨러 없이 받을 때 → 보내는 쪽 <b>카메라 최대</b>(초당 12장).',
   4:'폰 쿨러를 붙였을 때 → 보내는 쪽 <b>쿨러</b>(초당 20장).',
-  5:'시험용. <b>쿨러</b>(초당 20장)에서 놓치는 장을 더 줄여 봅니다. 폰이 더 뜨거워질 수 있어요.',
-  6:'시험용. 5개보다 빨라지지 않으면 4~5개로 돌아가세요.'};
-const wkMax=()=>Math.max(1,(navigator.hardwareConcurrency||2)-1);
-const wkNow=()=>{ const n=+new URLSearchParams(location.search).get('workers'); return n>0?Math.min(8,n):Math.min(wkWant,wkMax()); };
+  5:'폰 쿨러를 붙였을 때 → 보내는 쪽 <b>쿨러</b>(초당 20장).',
+  6:'폰 쿨러를 붙였을 때 가장 빨랐던 개수 → 보내는 쪽 <b>쿨러</b>(초당 20장).',
+  7:'시험용. 카메라와 화면 처리에 쓸 몫이 줄어 화면이 끊기면 6개로 돌아가세요.',
+  8:'시험용. 폰의 CPU 코어를 모두 해독에 씁니다. 6~7개보다 느리면 되돌리세요.'};
+// up to all cores may be picked by hand; the default 3 still leaves one core for the camera and page
+const wkMax=()=>Math.max(1,navigator.hardwareConcurrency||2);
+const wkNow=()=>{ const n=+new URLSearchParams(location.search).get('workers'); return n>0?Math.min(8,n):Math.min(wkWant,wkWant>3?wkMax():Math.max(1,wkMax()-1)); };
 function recRate(d){ return [30,20,15,12,10].find(r=>r<=d*0.85)||8; }   // whole beats of a 60 Hz screen
 function setWkUI(){ const n=wkNow();
   $('wkseg').querySelectorAll('button').forEach(b=>{ b.setAttribute('aria-pressed',+b.dataset.n===n); b.disabled=+b.dataset.n>wkMax(); });
@@ -1296,6 +1298,7 @@ function setWkUI(){ const n=wkNow();
 setWkUI();
 $('wkseg').querySelectorAll('button').forEach(b=>b.onclick=()=>{ if(b.disabled||+b.dataset.n===wkWant) return; wkWant=+b.dataset.n; localStorage.setItem('qr-workers',String(wkWant)); avgDec=0; setWkUI();
   const old=pool; pool=[]; wkReady=false; wkState='-'; old.forEach(e=>{ e.w.terminate(); e.pend.forEach(r=>r({texts:[],pos:[],ms:0})); e.pend.clear(); }); initWorker(); });
+if(!isSend()) initWorker();
 
 const canScreen=!!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia)&&!matchMedia('(pointer:coarse)').matches;
 let src=null, lastHit=0, quietWarned=false;   // src: 'cam' | 'screen' | null
