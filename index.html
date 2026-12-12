@@ -275,7 +275,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
         <button type="button" data-ver="20" data-ec="M" data-grid="1x1" data-fps="8" aria-pressed="false"><b>안정</b><small>V20 · M<br>1장 · 8/초</small></button>
         <button type="button" data-ver="30" data-ec="L" data-grid="3x2" data-fps="10" aria-pressed="true"><b>카메라 고속</b><small>V30 · L<br>6장 · 10/초</small></button>
         <button type="button" data-ver="30" data-ec="L" data-grid="4x2" data-fps="10" aria-pressed="false"><b>카메라 최대</b><small>V30 · L<br>8장 · 10/초 · 4K</small></button>
-        <button type="button" data-ver="30" data-ec="L" data-grid="5x3" data-fps="24" aria-pressed="false"><b>화면 읽기</b><small>V30 · L<br>15장 · 24/초</small></button>
+        <button type="button" data-ver="40" data-ec="L" data-grid="5x2" data-fps="10" data-px="1" aria-pressed="false"><b>화면 읽기</b><small>V40 · L<br>10장 · 10/초 · VDI</small></button>
       </div>
       <p class="hint">항상 <b style="color:var(--ink);font-weight:500">전체화면</b>으로 트세요. <b style="color:var(--ink);font-weight:500">카메라 고속</b>은 폰을 세로로 들어도 됩니다. <b style="color:var(--ink);font-weight:500">카메라 최대</b>는 폰을 가로로 눕혀 거치대에 고정하고 받기 화면의 4K를 켜야 합니다. <b style="color:var(--ink);font-weight:500">화면 읽기</b>는 같은 PC의 VDI 창을 읽을 때 씁니다. 폰의 포착률이 90% 아래로 떨어지면 속도를 내리고, 그래도 낮으면 한 단계 아래 모드로 바꾸세요. 놓친 장을 기다릴 필요 없이 틀어두면 됩니다.</p>
       <div class="detail" id="detail" hidden>
@@ -993,7 +993,10 @@ function fitDraw(f){
   const W=st.clientWidth, H=st.clientHeight, aw=W*(fs?0.97:0.92)*dpr;
   // From 2 screen pixels per QR dot upward the picture is scaled to fill the space (dots become a mix of
   // e.g. 3 and 4 pixels, which readers handle); below that a whole number keeps 1-pixel dots even.
-  const fit=hCss=>{ const r=Math.min(aw/f.cv.width, hCss*dpr/f.cv.height); return r>=2 ? r : Math.max(1,Math.floor(r)); };
+  // Screen-read preset: whole-number scale (as in the first version). A remote desktop passes a limited
+  // number of changed pixels per second, so a bigger picture or uneven 2/3-pixel dots only slow it down.
+  const pxExact=!!document.querySelector('#presets button[data-px="1"][aria-pressed="true"]');
+  const fit=hCss=>{ const r=Math.min(aw/f.cv.width, hCss*dpr/f.cv.height); return (r>=2 && !pxExact) ? r : Math.max(1,Math.floor(r)); };
   let s=fit(H*(fs?0.97:0.9));
   const free=()=>(H-f.cv.height*s/dpr)/2;
   st.classList.remove('tight');
@@ -1237,7 +1240,7 @@ function scan(){
       let sx=0,sy=0,sw=vw,sh=vh;
       if(!full){ sx=roi.x; sy=roi.y; sw=roi.w; sh=roi.h; }
       // wasm reads every QR at full camera resolution (4K included); the js fallback reads one QR, so it gets a small picture
-      const ref = frameNo%8===0 || !wkReady;
+      const ref = frameNo%8===0 || !wkReady || src!=='cam';
       const k=Math.min(1,(wkReady?3840:1280)/Math.max(sw,sh))*(ref?1:adaptK), ow=Math.max(1,Math.round(sw*k)), oh=Math.max(1,Math.round(sh*k));
       const meta={sx,sy,k,ref}, capture=stream;
       if(!ref) lastW=ow;
