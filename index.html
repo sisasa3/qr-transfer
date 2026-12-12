@@ -494,17 +494,51 @@ function colDecode(x){
   for(let i=0;i<counts.length;i++){ const f=new Array(counts[i]); for(let k=0;k<counts[i];k++) f[k]=cols[k][ptr[k]++]; lines[i]=f.join(d); }
   return lines.join('\n');
 }
-// one file -> stored bytes (column layout when it is a table and comes back exactly)
-function packFile(u8){
+// one piece of text -> stored bytes (column layout when it is a table and comes back exactly)
+function packPiece(u8){
   if(u8.length<2048 || !looksText(u8)) return {b:u8,c:0};
   const bin=bytesToBin(u8), cx=colEncode(bin);
   if(!cx || colDecode(cx)!==bin) return {b:u8,c:0};
   // keep the column layout only if it actually compresses smaller (quick gzip as the judge)
   const cb=binToBytes(cx);
-  try{ if(pako.deflate(cb,{level:6}).length>=pako.deflate(u8,{level:6}).length) return {b:u8,c:0}; }catch(e){ return {b:u8,c:0}; }
+  try{ if(pako.deflate(cb,{level:1}).length>=pako.deflate(u8,{level:1}).length) return {b:u8,c:0}; }catch(e){ return {b:u8,c:0}; }
   return {b:cb,c:1};
 }
-const unpackFile=(u8,c)=> c ? binToBytes(colDecode(bytesToBin(u8))) : u8;
+const yieldUI=()=>new Promise(r=>setTimeout(r,0));
+// Big files are handled 4 MB at a time (cut at line ends) so memory stays small and the page keeps
+// answering; c=2 means "pieces": count, then for each piece its length, its kind and its bytes.
+const PIECE=4*1048576;
+async function packFile(u8,prog){
+  if(u8.length<=PIECE) return packPiece(u8);
+  if(!looksText(u8)) return {b:u8,c:0};
+  const parts=[]; let off=0, any=false;
+  while(off<u8.length){
+    let end=Math.min(u8.length,off+PIECE);
+    if(end<u8.length){ const nl=u8.lastIndexOf(10,end-1); if(nl>off) end=nl+1; }
+    const r=packPiece(u8.subarray(off,end)); parts.push(r); any=any||!!r.c; off=end;
+    if(prog) prog(off/u8.length); await yieldUI();
+  }
+  if(!any) return {b:u8,c:0};
+  let n=4; for(const r of parts) n+=5+r.b.length;
+  const out=new Uint8Array(n), dv=new DataView(out.buffer); let o=0;
+  dv.setUint32(o,parts.length,true); o+=4;
+  for(const r of parts){ dv.setUint32(o,r.b.length,true); out[o+4]=r.c; out.set(r.b,o+5); o+=5+r.b.length; }
+  return {b:out,c:2};
+}
+function unpackFile(u8,c){
+  if(c===1) return binToBytes(colDecode(bytesToBin(u8)));
+  if(c!==2) return u8;
+  const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength), cnt=dv.getUint32(0,true), outs=[]; let o=4;
+  for(let i=0;i<cnt;i++){ const len=dv.getUint32(o,true), k=u8[o+4], b=u8.subarray(o+5,o+5+len); outs.push(k?binToBytes(colDecode(bytesToBin(b))):b); o+=5+len; }
+  return concat(outs);
+}
+// gzip in 1 MB steps with progress, so a big file doesn't freeze the page
+async function gzipSteps(u8,level,prog){
+  const d=new pako.Deflate({level,gzip:true}), C=1048576;
+  for(let i=0;i<u8.length;i+=C){ d.push(u8.subarray(i,Math.min(u8.length,i+C)), i+C>=u8.length); if(prog) prog(Math.min(1,(i+C)/u8.length)); await yieldUI(); }
+  if(d.err) throw new Error(d.msg||'gzip');
+  return d.result;
+}
 
 // ---------- LT fountain code ----------
 // Every symbol (seed) is the XOR of a PRNG-chosen subset of the K blocks: dense random subsets for small K,
@@ -824,10 +858,18 @@ async function prepare(){
   await new Promise(r=>setTimeout(r,20));
   // pack: every file (one or many) stored back to back; meta.files says how to cut and restore them
   const files=src.files||[{name:src.name,data:src.data,t:0}];
-  const packed=files.map(f=>packFile(f.data)), whole=concat(packed.map(x=>x.b)), orig=files.length>1?concat(files.map(f=>f.data)):files[0].data;
+  const total=files.reduce((a,f)=>a+f.data.length,0), packed=[]; let doneB=0;
+  for(const f of files){
+    packed.push(await packFile(f.data,p=>{ if(version===sourceVersion) info(`표 정리 중… ${Math.round((doneB+p*f.data.length)/total*100)}%`); }));
+    doneB+=f.data.length; await yieldUI();
+    if(version!==sourceVersion) return false;
+  }
+  const whole=concat(packed.map(x=>x.b)), orig=files.length>1?concat(files.map(f=>f.data)):files[0].data;
   let payload=whole, z='raw', how='압축 안 함';
   try{
-    const g=pako.gzip(whole,{level:9});
+    info('압축 중… 0%');
+    const g=await gzipSteps(whole, whole.length>16*1048576?6:9, p=>{ if(version===sourceVersion) info(`압축 중… ${Math.round(p*100)}%`); });
+    if(version!==sourceVersion) return false;
     if(g.length<whole.length*0.95){
       payload=g; z='gz'; how='gzip';
       if(whole.length<=16*1048576){
@@ -1482,7 +1524,7 @@ async function finish(){
 // (Safari, or the page lost focus), the next tap anywhere on the page does it.
 async function autoCopy(data, text, name){
   let item=null;
-  if(text!==null) item={kind:'text'};
+  if(text!==null && text.length<=2*1048576) item={kind:'text'};   // very large text: save as a file instead
   else if(/\.png$/i.test(name||'') && window.ClipboardItem) item={kind:'png'};
   if(!item) return;
   const doCopy=async()=>{
