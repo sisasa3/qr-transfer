@@ -561,7 +561,14 @@ function ltIndices(sid,K,seed){
   const set=new Set(); while(set.size<lo) set.add(Math.floor(rnd()*K));
   return [...set];
 }
-function xorInto(dst,src){ for(let i=0;i<dst.length;i++) dst[i]^=src[i]; }
+function xorInto(dst,src){
+  const n=dst.length, w=n>>>2;
+  if(w>16 && !(dst.byteOffset&3) && !(src.byteOffset&3)){   // 4 bytes at a time
+    const a=new Uint32Array(dst.buffer,dst.byteOffset,w), b=new Uint32Array(src.buffer,src.byteOffset,w);
+    for(let i=0;i<w;i++) a[i]^=b[i];
+    for(let i=w<<2;i<n;i++) dst[i]^=src[i];
+  } else for(let i=0;i<n;i++) dst[i]^=src[i];
+}
 function ltEncode(blocks,sid,seed){ const ix=ltIndices(sid,blocks.length,seed), out=blocks[ix[0]].slice(); for(let j=1;j<ix.length;j++) xorInto(out,blocks[ix[j]]); return out; }
 
 // Peeling decoder; when peeling stalls, Gaussian elimination over the remaining unknown blocks.
@@ -577,7 +584,9 @@ LTDecoder.prototype.add=function(seed,data){
   if(!rest.size) return true;
   if(rest.size===1) this.solve(rest.values().next().value,data);
   else { const eq={ix:rest,data}; this.eqs.add(eq); for(const i of rest) this.byBlock[i].add(eq); }
-  if(this.known<this.K && this.eqs.size>=this.K-this.known && this.seeds.size>=this.geAt) this.gauss();
+  // as soon as there are as many equations as unknown blocks, try to finish with inactivation decoding;
+  // if they aren't independent yet, try again after a few more QRs
+  if(this.known<this.K && this.eqs.size>=this.K-this.known && this.seeds.size>=this.geAt){ if(!this.inact()) this.geAt=this.seeds.size+Math.max(2,Math.ceil((this.K-this.known)*0.005)); }
   return true;
 };
 LTDecoder.prototype.solve=function(i0,d0){
@@ -608,6 +617,71 @@ LTDecoder.prototype.gauss=function(){
   }
   for(let k=0;k<n;k++) this.solve(unk[k],rows[piv[k]].data);
   this.eqs.clear();
+};
+
+// Inactivation decoding: finish an LT decode from the stalled peeling state.
+// Peel as usual; when no equation has a single unknown left, set aside ("inactivate") the unknown block
+// that appears in the most equations and keep peeling, carrying it along symbolically (a bit mask).
+// What is left at the end is a small dense system on the set-aside blocks only; solve it, then fill in
+// every peeled block from its mask. Data work stays proportional to the equations' sizes, plus a dense
+// part the size of the set-aside group, instead of a dense solve over every unknown block.
+LTDecoder.prototype.inact=function(){
+  const K=this.K, unk=[];
+  for(let i=0;i<K;i++) if(!this.blocks[i]) unk.push(i);
+  const n=unk.length; if(!n) return true;
+  const col=new Int32Array(K).fill(-1); unk.forEach((b,k)=>col[b]=k);
+  const E=[...this.eqs], m=E.length; if(m<n) return false;
+  const W=(n+31)>>>5;
+  const eqCols=E.map(eq=>{ const a=new Int32Array(eq.ix.size); let j=0; for(const b of eq.ix) a[j++]=col[b]; return a; });
+  const eqData=E.map(eq=>eq.data.slice()), eqMask=E.map(()=>new Uint32Array(W));
+  const eqAct=new Int32Array(m), used=new Uint8Array(m);
+  const colEqs=Array.from({length:n},()=>[]), colCnt=new Int32Array(n);
+  for(let e=0;e<m;e++){ eqAct[e]=eqCols[e].length; for(const c of eqCols[e]){ colEqs[c].push(e); colCnt[c]++; } }
+  const state=new Uint8Array(n), val=new Array(n), msk=new Array(n), inactCol=[];   // state: 0 open, 1 peeled, 2 set aside
+  const q=[]; for(let e=0;e<m;e++) if(eqAct[e]===1) q.push(e);
+  let open=n;
+  const useEq=e=>{ used[e]=1; for(const c of eqCols[e]) colCnt[c]--; };
+  while(open>0){
+    while(q.length && open>0){
+      const e=q.pop(); if(used[e]||eqAct[e]!==1) continue;
+      let c=-1; for(const x of eqCols[e]) if(state[x]===0){ c=x; break; }
+      if(c<0) continue;
+      useEq(e); state[c]=1; open--; val[c]=eqData[e]; msk[c]=eqMask[e];
+      for(const e2 of colEqs[c]){ if(used[e2]) continue;
+        xorInto(eqData[e2],val[c]); const mk=eqMask[e2]; for(let t=0;t<W;t++) mk[t]^=msk[c][t];
+        if(--eqAct[e2]===1) q.push(e2); }
+    }
+    if(open===0) break;
+    // stalled: set aside the open block that sits in the most unused equations
+    let best=-1, bc=-1; for(let c=0;c<n;c++) if(state[c]===0 && colCnt[c]>bc){ bc=colCnt[c]; best=c; }
+    const v=inactCol.length; inactCol.push(best); state[best]=2; open--;
+    for(const e2 of colEqs[best]){ if(used[e2]) continue; eqMask[e2][v>>>5]|=1<<(v&31); if(--eqAct[e2]===1) q.push(e2); }
+  }
+  // dense system on the set-aside blocks: every unused equation now has no open block left
+  const r=inactCol.length, xs=new Array(r);
+  if(r){
+    const rows=[]; for(let e=0;e<m;e++) if(!used[e]) rows.push({b:eqMask[e],d:eqData[e]});
+    if(rows.length<r) return false;
+    const piv=new Int32Array(r); let top=0;
+    for(let k=0;k<r;k++){
+      const w=k>>>5, bit=1<<(k&31); let p=-1;
+      for(let j=top;j<rows.length;j++) if(rows[j].b[w]&bit){ p=j; break; }
+      if(p<0) return false;                       // not enough independent equations yet
+      [rows[top],rows[p]]=[rows[p],rows[top]]; const R=rows[top];
+      for(let j=0;j<rows.length;j++) if(j!==top && rows[j].b[w]&bit){ const b=rows[j].b; for(let t=0;t<W;t++) b[t]^=R.b[t]; xorInto(rows[j].d,R.d); }
+      piv[k]=top++;
+    }
+    for(let k=0;k<r;k++) xs[k]=rows[piv[k]].d;
+  }
+  // fill in: set-aside blocks first, then every peeled block = its data ^ the set-aside blocks in its mask
+  for(let k=0;k<r;k++) this.solve(unk[inactCol[k]],xs[k]);
+  for(let c=0;c<n;c++) if(state[c]===1){
+    const d=val[c], mk=msk[c];
+    for(let w=0;w<W;w++){ let bits=mk[w]; while(bits){ const t=31-Math.clz32(bits); bits&=~(1<<t); const k=(w<<5)+t; if(k<r) xorInto(d,xs[k]); } }
+    this.solve(unk[c],d);
+  }
+  this.eqs.clear();
+  return this.known===K;
 };
 
 // ---------- QR encoder (alphanumeric, V1–40, EC L/M) ----------
@@ -843,7 +917,7 @@ async function loadSource(){
 }
 
 function settings(){ const [c,r]=$('grid').value.split('x').map(Number); return {ver:+$('ver').value, ec:$('ec').value, c, r}; }
-const needFrames = ()=>Math.ceil(tx.K*1.08/tx.G);
+const needFrames = ()=>Math.ceil(tx.K*1.02/tx.G);
 function updateEta(){ if(tx) $('s-time').textContent='약 '+fmtSec(Math.max(1,Math.ceil(needFrames()/+$('fps').value))); }
 
 async function prepare(){
@@ -1389,8 +1463,8 @@ function updateRx(){
   if(!rx.dec) return;
   const got=rx.dec.seeds.size;
   $('rname').textContent=rx.fromFile?'QR 이미지에서 복원 중':'수신 중'; $('rsize').textContent=fmtBytes(rx.len);
-  $('rgot').textContent=got; $('rtotal').textContent='~'+Math.ceil(rx.K*1.05);
-  $('rbar').style.width=Math.min(99,100*Math.max(rx.dec.known,got/1.05)/rx.K)+'%';
+  $('rgot').textContent=got; $('rtotal').textContent='~'+Math.ceil(rx.K*1.01);
+  $('rbar').style.width=Math.min(99,100*Math.max(rx.dec.known,got/1.01)/rx.K)+'%';
   const rate=rx.win.length/3;
   if(rx.fromFile){
     $('rrate').textContent=`복원 ${rx.dec.known}/${rx.K}`;
@@ -1399,7 +1473,7 @@ function updateRx(){
     return;
   }
   $('rrate').textContent=`${rate.toFixed(1)} QR/초 · 복원 ${rx.dec.known}/${rx.K}`;
-  const left=Math.max(0,Math.ceil(rx.K*1.05)-got);
+  const left=Math.max(0,Math.ceil(rx.K*1.01)-got);
   $('rleft').textContent = rate>0.2 ? (left ? '남은 시간 약 '+fmtSec(Math.ceil(left/rate)) : '거의 다 됐어요') : '';
   $('rstat').textContent=statLine();
 }
