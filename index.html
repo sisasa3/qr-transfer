@@ -252,7 +252,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
 <header class="top">
   <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>QR 전송</div>
   <div class="right">
-    <p class="hint">폰에서 같은 주소를 열면 받기 화면이 뜹니다 · <a href="?mode=recv" id="gorecv">이 기기에서 받기</a></p>
+    <p class="hint">폰에서 같은 주소 열기 · <a href="?mode=recv" id="gorecv">이 기기에서 받기</a></p>
   </div>
 </header>
 
@@ -264,7 +264,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
       <div class="drop" id="drop">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7cf5c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>
         <div class="name" id="dropname">파일을 끌어다 놓거나 클릭</div>
-        <div class="sub" id="dropsub">여러 개도 됩니다 · 화면에서 Ctrl+V로 붙여넣기도 됩니다</div>
+        <div class="sub" id="dropsub">여러 개 가능 · Ctrl+V 붙여넣기</div>
         <input type="file" id="file" multiple aria-label="파일 선택">
       </div>
       <label class="field" style="display:none"><span class="textlabel">또는 텍스트 <button type="button" class="linkbtn" id="textclear" hidden>지우기</button></span>
@@ -282,7 +282,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
         <button type="button" data-ver="30" data-ec="L" data-grid="4x2" data-fps="20" aria-pressed="false"><b>쿨러</b><small>V30 · L<br>8장 · 20/초 · 폰 쿨러</small></button>
         <button type="button" data-ver="40" data-ec="L" data-grid="5x2" data-fps="10" data-px="1" aria-pressed="false"><b>화면 읽기</b><small>V40 · L<br>10장 · 10/초 · VDI</small></button>
       </div>
-      <p class="hint"><b style="color:var(--ink);font-weight:500">전체화면 재생</b>을 누르면 전체화면으로 바로 틉니다(Space는 재생/정지만). <b style="color:var(--ink);font-weight:500">카메라 고속</b>은 폰을 세로로 들어도 됩니다. <b style="color:var(--ink);font-weight:500">카메라 최대</b>는 폰을 가로로 눕혀 거치대에 고정하세요. <b style="color:var(--ink);font-weight:500">쿨러</b>는 카메라 최대와 같은 배치를 초당 20장으로 넘깁니다. 폰에 쿨러를 붙였을 때 쓰고, 받는 폰의 해독기는 기본값 8개 그대로 두세요. 받기 화면의 4K는 꺼 두는 게 빠르고 폰도 덜 뜨거워집니다(QR이 너무 작게 찍힐 때만 켜세요). <b style="color:var(--ink);font-weight:500">화면 읽기</b>는 같은 PC의 VDI 창을 읽을 때 씁니다. 폰의 포착률이 90% 아래로 떨어지면 속도를 내리고, 그래도 낮으면 한 단계 아래 모드로 바꾸세요. 놓친 장을 기다릴 필요 없이 틀어두면 됩니다.</p>
+      <p class="hint"><b style="color:var(--ink);font-weight:500">고속</b> 폰 세로 OK · <b style="color:var(--ink);font-weight:500">최대</b> 폰 가로·거치대 · <b style="color:var(--ink);font-weight:500">쿨러</b> 폰 쿨러 부착 시 · <b style="color:var(--ink);font-weight:500">화면 읽기</b> 같은 PC의 VDI 창. 포착률이 90% 밑이면 속도를 내리세요.</p>
       <div class="detail" id="detail" hidden>
         <label class="field">QR 버전
           <select id="ver">
@@ -304,7 +304,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
           <input type="range" id="fps2" min="1" max="30" value="10">
         </label>
       </div>
-      <p class="hint" id="detailhint" hidden><b>QR 버전</b> — 클수록 한 장에 많이 담지만 촘촘해져 인식률이 떨어짐. <b>오류정정</b> — M은 반사광·흐림에 강하지만 용량이 줄어듦. <b>그리드</b> — 한 화면에 QR 여러 장. 6장 넘는 그리드는 폰을 <b>가로로 눕혀</b> 받으세요. <b>속도</b> — 초당 화면 수. 폰의 <b>포착률</b>이 90% 아래면 한 단계 내리세요.</p>
+      <p class="hint" id="detailhint" hidden><b>버전</b> 클수록 많이 담지만 인식이 어려움 · <b>오류정정</b> M은 반사·흐림에 강하나 용량 감소 · <b>그리드</b> 6장 넘으면 폰 가로 · <b>속도</b> 초당 화면 수</p>
     </div>
 
     <div class="summary">
@@ -320,12 +320,12 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
 
   <div class="stagewrap" id="player">
     <div class="stage" id="stage">
-      <div class="empty" id="stageempty">왼쪽에서 파일을 고르고 QR을 만들면<br>여기서 재생됩니다</div>
+      <div class="empty" id="stageempty">파일을 고르고 QR 만들기</div>
       <canvas id="qr" hidden></canvas>
       <div class="tag" id="tag"></div>
       <div class="counter" id="counter"></div>
       <div class="sbar"><i id="sbar"></i></div>
-      <span class="fshint">Space 재생/정지 · Esc 닫기</span>
+      <span class="fshint">Space 정지·닫기</span>
       <button class="btn fsclose" id="fsclose">닫기</button>
     </div>
     <div class="transport">
@@ -844,7 +844,7 @@ const drop=$('drop');
 function showFile(f){ showFiles([f]); }
 function showFiles(fs){ invalidateExport(); calib=null; drop.classList.add('has'); const n=fs.length, total=fs.reduce((a,f)=>a+f.size,0);
   $('dropname').textContent = n>1 ? `${fs[0].name} 외 ${n-1}개` : fs[0].name;
-  $('dropsub').textContent = fmtBytes(total)+(n>1?` · ${n}개를 한 번에 보냅니다`:'')+' · 바꾸려면 다시 선택'; $('text').value=''; }
+  $('dropsub').textContent = fmtBytes(total)+(n>1?` · ${n}개`:''); $('text').value=''; }
 $('file').onchange=()=>{ const fs=[...$('file').files]; if(fs.length){ clearBigText(); showFiles(fs); } };
 ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over');}));
 ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over');}));
@@ -859,7 +859,7 @@ function setBigText(t){
   invalidateExport();
   bigText=t; const ta=$('text');
   const bytes=enc.encode(t).length, lines=(t.match(/\n/g)||[]).length+1;
-  ta.value=`[붙여넣은 텍스트 ${fmtBytes(bytes)} · ${lines.toLocaleString()}줄 — 그대로 전송됩니다]\n`+t.slice(0,400).replace(/\s+$/,'')+(t.length>400?' …':'');
+  ta.value=`[붙여넣은 텍스트 ${fmtBytes(bytes)} · ${lines.toLocaleString()}줄]\n`+t.slice(0,400).replace(/\s+$/,'')+(t.length>400?' …':'');
   ta.readOnly=true; $('textclear').hidden=false; $('cliphint').textContent=''; clearFile();
 }
 function clearBigText(){ invalidateExport(); bigText=null; const ta=$('text'); ta.readOnly=false; ta.value=''; $('textclear').hidden=true; }
@@ -885,13 +885,13 @@ function imgFromHtml(html){
 }
 // Some PCs (security software, remote desktop) hand over the picture's format with no data in it:
 // then say so plainly instead of sending an empty file.
-const EMPTY_PIC='클립보드에 그림 형식만 있고 내용이 비어 있습니다(0 B). 이 PC의 보안 프로그램이나 원격 환경이 그림 복사를 막는 경우입니다. 캡처도구에서 Ctrl+S로 파일 저장한 뒤 그 파일을 끌어다 놓으세요.';
+const EMPTY_PIC='클립보드 그림이 비어 있어요(0 B). 보안 프로그램이 막는 경우예요. 파일로 저장해 끌어다 놓으세요.';
 // text from the clipboard (or dropped text) is kept in memory and shown in the drop box like a file
 function useClipText(t){
   setBigText(t);
   const bytes=enc.encode(t).length, lines=(t.match(/\n/g)||[]).length+1;
   drop.classList.add('has'); $('dropname').textContent='클립보드 텍스트';
-  $('dropsub').textContent=`${fmtBytes(bytes)} · ${lines.toLocaleString()}줄 · 바꾸려면 다시 붙여넣기`;
+  $('dropsub').textContent=`${fmtBytes(bytes)} · ${lines.toLocaleString()}줄`;
   const h=$('cliphint'); h.className='hint'; h.textContent='가져왔습니다 · '+fmtBytes(bytes)+' · '+t.slice(0,60).replace(/\s+/g,' ')+(t.length>60?' …':'');
 }
 async function readClipPicture(){   // → Blob | 'empty' | null
@@ -917,7 +917,7 @@ $('clipread').onclick=async()=>{
     const t='';
     if(!t){ h.className=pic==='empty'?'hint err':'hint'; h.textContent=pic==='empty'?EMPTY_PIC:'클립보드에 텍스트나 그림이 없습니다.'; return; }
     useClipText(t);
-  }catch(e){ h.className='hint err'; h.textContent='클립보드 읽기 실패 ('+(e.message||e)+') — 화면을 한 번 클릭하고 Ctrl+V로 붙여넣으세요.'; }
+  }catch(e){ h.className='hint err'; h.textContent='클립보드 읽기 실패 — 화면을 클릭하고 Ctrl+V 하세요.'; }
 };
 // Ctrl+V anywhere on the send screen: a pasted picture is taken as a file (text keeps going to the text box)
 document.addEventListener('paste',e=>{
@@ -1032,7 +1032,7 @@ async function prepare(){
   $('s-size').textContent = z!=='raw' ? `${fmtBytes(src.data.length)} → ${fmtBytes(payload.length)}` : fmtBytes(src.data.length);
   $('s-count').textContent = `V${st.ver}·${st.ec} × ${tx.G}`;
   updateEta();
-  $('prepinfo').textContent = `${src.name} · ${src.how} · 블록 ${K}개 × ${B} B · 전체화면 재생을 누르고 폰으로 비추세요.`;
+  $('prepinfo').textContent = `${src.name} · ${src.how} · 블록 ${K}개 × ${B} B`;
   $('stageempty').hidden=true; $('qr').hidden=false;
   $('play').disabled=false;
   try{ showFrame(buildFrame(0)); seq=tx.G; }
@@ -1148,7 +1148,7 @@ function showFrame(f){
 function updateTag(){
   const now=performance.now(); drawTimes=drawTimes.filter(t=>t>now-2000);
   const real=drawTimes.length/2, want=achFps||+$('fps').value;
-  $('tag').textContent=`${MAGIC} · ${tx.name} · V${tx.ver}·${tx.ec} × ${tx.G}`+(playing&&drawTimes.length>4&&real<want*0.85?` · 실제 ${real.toFixed(1)}/초 (PC가 느림)`:'')+(modPx<2?' · 모듈 1px: 화면이 작아요 — 그리드나 QR 버전을 낮추세요':'');
+  $('tag').textContent=`${MAGIC} · ${tx.name} · V${tx.ver}·${tx.ec} × ${tx.G}`+(playing&&drawTimes.length>4&&real<want*0.85?` · 실제 ${real.toFixed(1)}/초 (PC가 느림)`:'')+(modPx<2?' · 화면이 작아요: 그리드나 버전을 낮추세요':'');
 }
 addEventListener('resize',()=>{ if(shown){ fitDraw(shown); updateTag(); } });
 
@@ -1182,15 +1182,16 @@ function startPlay(){ if(!tx) return; playing=true; setPlayUI(true); drawTimes=[
   rafId=requestAnimationFrame(frameLoop);
   timer=setInterval(()=>{ if(performance.now()-lastRaf>300) tick(); },1000/+$('fps').value); }
 function stopPlay(){ playing=false; setPlayUI(false); if(rafId){cancelAnimationFrame(rafId);rafId=null;} if(timer){clearInterval(timer);timer=null;} if(pumpT){clearTimeout(pumpT);pumpT=null;} }
-// one button: start = fullscreen + play; while playing it stops. Space only plays/pauses (see keydown).
-$('play').onclick=()=>{ if(playing) stopPlay(); else { setFs(true); startPlay(); } };
+// one button (and Space): start = fullscreen + play; while playing = stop + leave fullscreen
+function togglePlay(){ if(playing){ stopPlay(); setFs(false); } else { setFs(true); startPlay(); } }
+$('play').onclick=togglePlay;
 function setFs(on){ document.body.classList.toggle('fs',on); requestAnimationFrame(()=>{ if(shown) fitDraw(shown); }); }
 $('fsclose').onclick=()=>setFs(false);
 document.addEventListener('keydown',e=>{
   if(!isSend()) return;
   const tag=(e.target.tagName||'').toLowerCase(); if(tag==='input'||tag==='textarea'||tag==='select') return;
   if(e.key==='Escape') setFs(false);
-  if(e.key===' '&&tx){ e.preventDefault(); playing?stopPlay():startPlay(); }
+  if(e.key===' '&&tx){ e.preventDefault(); togglePlay(); }
 });
 
 // ---------- DECODER ----------
@@ -1277,19 +1278,19 @@ $('tilebtn').onclick=()=>{ tileOn=!tileOn; localStorage.setItem('qr-tile',tileOn
 function setHiresUI(){ $('hires').textContent='4K '+(hiRes?'켬':'끔'); }
 setHiresUI();
 $('hires').onclick=()=>{ hiRes=!hiRes; localStorage.setItem('qr-hires',hiRes?'1':'0'); setHiresUI(); if(scanning&&src==='cam'){ stopCam(); $('start').click(); } };
-const WK_TIP={3:'쿨러 없이 오래 받을 때. 폰이 덜 뜨거워져요 → 보내는 쪽 <b>카메라 최대</b>(초당 12장).',
-  4:'쿨러 없이 받을 때 → 보내는 쪽 <b>카메라 최대</b>(초당 12장).',
-  5:'폰 쿨러를 붙였을 때 → 보내는 쪽 <b>쿨러</b>(초당 20장).',
-  6:'폰 쿨러를 붙였을 때 → 보내는 쪽 <b>쿨러</b>(초당 20장).',
-  7:'폰 쿨러를 붙였을 때 → 보내는 쪽 <b>쿨러</b>(초당 20장).',
-  8:'기본값·권장. 폰 쿨러를 붙였을 때 가장 빨랐어요 → 보내는 쪽 <b>쿨러</b>(초당 20장). 쿨러 없이 오래 받으면 폰이 뜨거워지니 3~4개로 줄이세요.'};
+const WK_TIP={3:'쿨러 없이 오래 받을 때 → 송신 <b>카메라 최대</b>',
+  4:'쿨러 없을 때 → 송신 <b>카메라 최대</b>',
+  5:'쿨러 부착 → 송신 <b>쿨러</b>',
+  6:'쿨러 부착 → 송신 <b>쿨러</b>',
+  7:'쿨러 부착 → 송신 <b>쿨러</b>',
+  8:'기본·권장. 쿨러 부착 → 송신 <b>쿨러</b> · 쿨러 없이 오래 받으면 3~4개'};
 // up to all cores; 8 (or every core, if fewer) is the default: fastest in cooled-phone tests
 const wkMax=()=>Math.max(1,navigator.hardwareConcurrency||2);
 const wkNow=()=>{ const n=+new URLSearchParams(location.search).get('workers'); return n>0?Math.min(8,n):Math.min(wkWant,wkWant>3?wkMax():Math.max(1,wkMax()-1)); };
 function recRate(d){ return [30,20,15,12,10].find(r=>r<=d*0.85)||8; }   // whole beats of a 60 Hz screen
 function setWkUI(){ const n=wkNow();
   $('wkseg').querySelectorAll('button').forEach(b=>{ b.setAttribute('aria-pressed',+b.dataset.n===n); b.disabled=+b.dataset.n>wkMax(); });
-  $('wkhint').innerHTML=(WK_TIP[n]||'')+(avgDec?` <br>방금 측정(받는 동안 평균): 초당 해독 ${avgDec.toFixed(1)} → 보내는 속도 <b>초당 ${recRate(avgDec)}장</b>까지 권장.`:''); }
+  $('wkhint').innerHTML=(WK_TIP[n]||'')+(avgDec?` <br>평균 해독 ${avgDec.toFixed(1)}/초 → 권장 송신 <b>초당 ${recRate(avgDec)}장</b>`:''); }
 setWkUI();
 $('wkseg').querySelectorAll('button').forEach(b=>b.onclick=()=>{ if(b.disabled||+b.dataset.n===wkWant) return; wkWant=+b.dataset.n; localStorage.setItem('qr-workers',String(wkWant)); avgDec=0; setWkUI();
   const old=pool; pool=[]; wkReady=false; wkState='-'; old.forEach(e=>{ e.w.terminate(); e.pend.forEach(r=>r({texts:[],pos:[],ms:0})); e.pend.clear(); }); initWorker(); });
@@ -1324,13 +1325,13 @@ function camWhy(e){
   const ua=navigator.userAgent, ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const app=/CriOS|Chrome/.test(ua)?'Chrome':/EdgiOS|Edg\//.test(ua)?'Edge':/SamsungBrowser/.test(ua)?'삼성 인터넷':/Safari/.test(ua)?'Safari':'브라우저';
   const n=e&&e.name;
-  if(/^(content|file):$/.test(location.protocol)) return '파일로 연 페이지에서는 카메라를 쓸 수 없습니다(브라우저 보안 규칙이라 권한 설정으로도 안 풀립니다). 이 HTML을 https 주소에 올려 그 주소로 열거나, 카메라 대신 PC에서 만든 QR 묶음을 \'QR 묶음 불러오기\'로 받으세요.';
-  if(n==='Insecure') return `이 주소에서는 카메라를 쓸 수 없습니다. 브라우저는 https 주소(또는 localhost)에서만 카메라를 열어 줍니다. 지금 주소: ${location.protocol}//${location.host||'(파일)'} — 폰에 받은 HTML 파일을 직접 열었다면 카메라가 막힙니다. https로 올린 주소로 열거나, 카메라 대신 'QR 묶음 불러오기'를 쓰세요.`;
+  if(/^(content|file):$/.test(location.protocol)) return '파일로 연 페이지는 카메라를 못 씁니다. https 주소로 열거나 \'QR 묶음 불러오기\'를 쓰세요.';
+  if(n==='Insecure') return `카메라는 https 주소에서만 열립니다(지금: ${location.protocol}//${location.host||'파일'}). https 주소로 열거나 'QR 묶음 불러오기'를 쓰세요.`;
   if(n==='NotAllowedError'||n==='SecurityError') return ios
-    ? `카메라 권한이 꺼져 있습니다. iPhone 설정 → ${app} → 카메라를 켜고, 이 페이지를 새로고침한 뒤 다시 누르세요.`
-    : `카메라 권한이 거부됐습니다. 주소창 왼쪽 아이콘(자물쇠/설정) → 권한 → 카메라 → 허용으로 바꾸고 새로고침하세요. 그래도 안 되면 폰 설정 → 애플리케이션 → ${app} → 권한 → 카메라를 허용하세요.`;
+    ? `카메라 권한이 꺼져 있어요. 설정 → ${app} → 카메라를 켜고 새로고침하세요.`
+    : `카메라 권한이 거부됐어요. 주소창 왼쪽 아이콘 → 권한 → 카메라 허용 후 새로고침하세요.`;
   if(n==='NotFoundError'||n==='OverconstrainedError') return '사용할 수 있는 카메라를 찾지 못했습니다.';
-  if(n==='NotReadableError'||n==='AbortError') return '다른 앱이 카메라를 쓰고 있습니다. 카메라·영상통화 앱을 닫고 다시 누르세요.';
+  if(n==='NotReadableError'||n==='AbortError') return '다른 앱이 카메라를 쓰는 중이에요. 닫고 다시 누르세요.';
   return '카메라를 열 수 없습니다: '+((e&&e.message)||e);
 }
 $('start').onclick = async ()=>{
@@ -1349,7 +1350,7 @@ $('start').onclick = async ()=>{
     }
     if(!await begin('cam',s)) return;
     const tall=video.videoHeight>video.videoWidth;
-    hint(tall?'폰을 가로로 눕히면 여러 장짜리 그리드를 훨씬 잘 읽습니다. 거치대에 고정하면 가장 빠릅니다.':'PC 화면 전체가 영상 안에 들어오게 비추세요. QR을 찾으면 모서리가 노랗게 바뀌며 그 영역만 읽습니다.');
+    hint(tall?'폰을 가로로 눕혀 거치대에 고정하면 가장 빠릅니다.':'PC 화면 전체가 들어오게 비추세요.');
   }catch(e){ hint(camWhy(e),true); }
 };
 // screen capture: read QR shown inside a remote-desktop / VDI window on this PC
@@ -1359,14 +1360,14 @@ $('screen').onclick = async ()=>{
   let s;
   try{ s=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:60}},audio:false}); }
   catch(e){
-    if(e&&e.name==='NotAllowedError') hint('화면 공유가 취소됐어요. 다시 누르고 VMware 창이나 그 창이 있는 모니터를 고르세요.',true);
+    if(e&&e.name==='NotAllowedError') hint('화면 공유 취소됨. 다시 누르고 VDI 창을 고르세요.',true);
     else hint('화면을 공유할 수 없습니다: '+(e&&e.message||e)+' — Chrome이나 Edge로 열어 보세요.',true);
     return;
   }
   const tr=s.getVideoTracks()[0];
-  if(tr) tr.addEventListener('ended',()=>{ if(scanning&&src==='screen'&&stream===s){ stopCam(); if(!rx.done) hint('화면 공유가 끝났어요. 받은 조각은 남아 있으니 화면 읽기를 다시 누르면 이어서 받습니다.'); } });
+  if(tr) tr.addEventListener('ended',()=>{ if(scanning&&src==='screen'&&stream===s){ stopCam(); if(!rx.done) hint('화면 공유가 끝났어요. 화면 읽기를 다시 누르면 이어서 받습니다.'); } });
   try{ if(!await begin('screen',s)) return; }catch(e){ stopCam(); hint('화면 영상을 열 수 없습니다: '+(e.message||e),true); return; }
-  hint('송신 쪽에서 재생을 누르세요. 받는 동안 VDI 창을 최소화하지 마세요(다른 창으로 가려도 대부분 계속 읽힙니다).');
+  hint('송신 쪽에서 재생하세요. VDI 창은 최소화하지 마세요.');
 };
 // PC header "이 기기에서 받기": switch to the receive screen in place and open the screen picker in the
 // same click (the browser only allows the picker right after a click, so no page reload in between)
@@ -1494,16 +1495,16 @@ function scan(){
         const a=hs.hist[0], z=hs.hist[hs.hist.length-1], shown=z[2]-a[2], cap=shown>40?(z[1]-a[1])/shown:1;
         const slow=hs.msN>3&&decMs>1.3*(hs.ms0/hs.msN);
         if(Date.now()-rx.t0>10000&&cap<0.7){ const w=slow?2:1; if(hs.warn!==w){ hs.warn=w;
-            hint(slow?`포착률이 최근 ${Math.round(cap*100)}%로 떨어지고 처리도 느려졌어요. 폰이 뜨거워진 것 같아요. 잠깐 식히거나 보내는 속도를 초당 15장으로 내리세요.`
-                     :`포착률이 최근 ${Math.round(cap*100)}%로 떨어졌어요. PC 화면 전체가 카메라에 들어오는지, 반사나 흔들림이 없는지 확인하세요.`,true); } }
+            hint(slow?`포착률 ${Math.round(cap*100)}% · 폰이 뜨거워요. 식히거나 송신을 초당 15장으로.`
+                     :`포착률 ${Math.round(cap*100)}% · 화면이 다 들어오는지, 반사·흔들림 확인.`,true); } }
         else if(cap>=0.8&&hs.warn){ hs.warn=0; hint('다시 잘 읽고 있어요.'); }
         if(hs.n%4===0) setWkUI();
       }
       $('dbg').textContent=`${wkReady?'wasm×'+nw:wkState==='loading'?'js (wasm 로딩)':'js'} · ${lastW}px${adaptK<0.99?' (축소 '+Math.round(adaptK*100)+'%)':''}${roi?' · 영역 고정':''}${tileOn?' · 분할 '+(lastSplit?lastSplit+'조각':'대기'):''} · ${decMs.toFixed(0)}ms · 해독 ${(decTimes.length/2).toFixed(1)}/초 · 프레임당 QR ${perFrame.toFixed(1)} · 끊김 ${stutters.length}회/10초${stutters.length?' (최대 '+Math.round(Math.max(...stutters.map(x=>x.ms)))+'ms)':''}`;
       if(src==='screen' && !rx.done){
         const quiet=Date.now()-lastHit>5000;
-        if(quiet&&!quietWarned){ quietWarned=true; hint('5초 넘게 QR이 안 보여요. 송신 쪽이 재생 중인지, VDI 창이 최소화되지 않았는지 확인하세요.',true); }
-        else if(!quiet&&quietWarned){ quietWarned=false; hint('읽는 중이에요. 받는 동안 VDI 창을 최소화하지 마세요.'); }
+        if(quiet&&!quietWarned){ quietWarned=true; hint('5초째 QR이 안 보여요. 송신 재생과 VDI 창 최소화 여부를 확인하세요.',true); }
+        else if(!quiet&&quietWarned){ quietWarned=false; hint('읽는 중. VDI 창은 최소화하지 마세요.'); }
       }
     }
   }catch(e){ $('dbg').textContent='스캔 오류: '+(e.message||e); }
@@ -1573,8 +1574,8 @@ function onDecoded(r,meta){
       const head=String(bad).slice(0,6).replace(/[^\x20-\x7E]/g,'?');
       $('camhint').className='hint err';
       $('camhint').textContent = /^AQ\d+:/.test(bad)
-        ? `QR은 읽히는데 받아들이지 못하고 있습니다(형식 ${head.split(':')[0]}). 보내는 쪽과 받는 쪽을 같은 최신 주소(sisasa3.github.io/qr-transfer)로 열고 새로고침하세요.`
-        : `이 도구가 보낸 QR이 아닙니다(읽힌 내용 시작: '${head}…'). 화면에 다른 QR이 있지 않은지 확인하세요.`;
+        ? `QR 형식이 안 맞아요(${head.split(':')[0]}). 양쪽 모두 최신 주소로 새로고침하세요.`
+        : `이 도구의 QR이 아니에요('${head}…').`;
     }
   }
 }
@@ -1585,8 +1586,8 @@ function onText(text,batch){
   const v=+mv[1];
   if(v<3 || v>MAGIC_V){
     if(!batch){ $('camhint').className='hint err'; $('camhint').textContent = v<3
-      ? `PC 화면이 구버전(AQ${v})입니다 — PC 쪽 페이지를 새로고침하세요.`
-      : `PC 쪽 도구가 이 화면보다 새 버전(AQ${v})입니다 — 이 페이지를 새로고침하거나 최신 주소(sisasa3.github.io/qr-transfer)로 여세요.`; }
+      ? `PC 쪽이 구버전(AQ${v})이에요. PC 페이지를 새로고침하세요.`
+      : `PC 쪽이 새 버전(AQ${v})이에요. 이 페이지를 새로고침하세요.`; }
     return false;
   }
   const u=b45dec(text.slice(mv[0].length)); if(!u||u.length<HDR+1+TRAIL) return false;
@@ -1707,11 +1708,11 @@ $('qrfiles').onchange=async()=>{
     if(complete()) info.textContent='';
     else if(found){
       updateRx();
-      info.textContent=`복원할 조각이 더 필요합니다. 같은 전송의 QR을 더 불러오세요. (복원 ${rx.dec.known}/${rx.K})`;
+      info.textContent=`조각이 더 필요해요(복원 ${rx.dec.known}/${rx.K}). 같은 전송의 QR을 더 불러오세요.`;
       if(batch.mixed) info.textContent+=' 다른 전송의 QR은 건너뛰었습니다.';
     }else{
       info.className='hint err';
-      info.textContent=errors && !seen ? 'ZIP 또는 QR 이미지를 열지 못했습니다.' : '이 도구의 QR을 찾지 못했습니다. 원본 PNG 또는 QR ZIP 묶음을 선택하세요.';
+      info.textContent=errors && !seen ? 'ZIP 또는 QR 이미지를 열지 못했습니다.' : '이 도구의 QR이 없어요. 원본 PNG나 QR ZIP을 고르세요.';
     }
   }finally{
     importing=false;
@@ -1814,9 +1815,9 @@ async function autoCopy(data, text, name){
     else await navigator.clipboard.write([new ClipboardItem({'image/png':new Blob([data],{type:'image/png'})})]);
   };
   const what=item.kind==='text'?'텍스트':'그림', eul=item.kind==='text'?'를':'을', ga=item.kind==='text'?'가':'이';
-  const done=()=>{ $('copy').textContent='클립보드에 복사됨'; $('rnote').textContent=`받은 ${what}${eul} 클립보드에 넣었어요. 바로 붙여넣기 하면 됩니다.`; };
+  const done=()=>{ $('copy').textContent='클립보드에 복사됨'; $('rnote').textContent=`받은 ${what}${eul} 클립보드에 넣었어요.`; };
   try{ if(!navigator.clipboard) throw 0; await doCopy(); done(); return; }catch(e){}
-  $('rnote').textContent=`화면 아무 곳이나 한 번 누르면 받은 ${what}${ga} 클립보드에 들어갑니다.`;
+  $('rnote').textContent=`화면을 한 번 누르면 클립보드에 들어갑니다.`;
   const once=async()=>{
     document.removeEventListener('click',once,true);
     try{ await doCopy(); done(); }
@@ -1840,7 +1841,7 @@ async function showMulti(parts){
   box.hidden=false;
   resultBlob=await zip.generateAsync({type:'blob',compression:'DEFLATE'});
   $('save').textContent=`전체 ZIP 저장 (${parts.length}개)`;
-  $('preview').textContent=`파일 ${parts.length}개를 받았습니다. 하나씩 저장하거나 ZIP으로 한 번에 저장하세요.`;
+  $('preview').textContent=`파일 ${parts.length}개 · 하나씩 또는 ZIP으로 저장하세요.`;
 }
 $('save').onclick=()=>{ if(resultBlob) downloadBlob(resultBlob,resultName); };
 $('copy').onclick=async()=>{
