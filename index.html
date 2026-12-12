@@ -713,20 +713,34 @@ function useClipImage(blob){
   clearBigText(); showFile(f);
   const h=$('cliphint'); h.className='hint'; h.textContent='클립보드 그림을 가져왔습니다 · '+fmtBytes(f.size);
 }
+// a picture copied from a web page sometimes comes only as HTML with the image inline
+function imgFromHtml(html){
+  const m=/<img[^>]+src="data:(image\/(?:png|jpeg));base64,([^"]+)"/i.exec(html||''); if(!m) return null;
+  try{ const bin=atob(m[2]), u=new Uint8Array(bin.length); for(let k=0;k<bin.length;k++) u[k]=bin.charCodeAt(k); return u.length?new Blob([u],{type:m[1]}):null; }catch(e){ return null; }
+}
+// Some PCs (security software, remote desktop) hand over the picture's format with no data in it:
+// then say so plainly instead of sending an empty file.
+const EMPTY_PIC='클립보드에 그림 형식만 있고 내용이 비어 있습니다(0 B). 이 PC의 보안 프로그램이나 원격 환경이 그림 복사를 막는 경우입니다. 캡처도구에서 Ctrl+S로 파일 저장한 뒤 그 파일을 끌어다 놓으세요.';
+async function readClipPicture(){   // → Blob | 'empty' | null
+  if(!navigator.clipboard||!navigator.clipboard.read) return null;
+  let sawEmpty=false;
+  for(const item of await navigator.clipboard.read()){
+    for(const type of item.types.filter(t=>/^image\//.test(t))){
+      try{ const b=await item.getType(type); if(b&&b.size) return b; sawEmpty=true; }catch(e){ sawEmpty=true; }
+    }
+    if(item.types.includes('text/html')){ try{ const b=imgFromHtml(await (await item.getType('text/html')).text()); if(b) return b; }catch(e){} }
+  }
+  return sawEmpty?'empty':null;
+}
 $('clipread').onclick=async()=>{
   const h=$('cliphint'); h.className='hint';
   try{
     if(!navigator.clipboard) throw new Error('이 브라우저는 클립보드 읽기를 지원하지 않습니다');
-    if(navigator.clipboard.read){
-      try{
-        for(const item of await navigator.clipboard.read()){
-          const type=item.types.find(t=>/^image\/(png|jpeg)$/.test(t));
-          if(type){ useClipImage(await item.getType(type)); return; }
-        }
-      }catch(e){ if(e&&e.name==='NotAllowedError') throw e; }
-    }
-    const t=await navigator.clipboard.readText();
-    if(!t){ h.textContent='클립보드에 텍스트나 그림이 없습니다.'; return; }
+    let pic=null;
+    try{ pic=await readClipPicture(); }catch(e){ if(e&&e.name==='NotAllowedError') throw e; }
+    if(pic instanceof Blob){ useClipImage(pic); return; }
+    const t=await navigator.clipboard.readText().catch(()=> '');
+    if(!t){ h.className=pic==='empty'?'hint err':'hint'; h.textContent=pic==='empty'?EMPTY_PIC:'클립보드에 텍스트나 그림이 없습니다.'; return; }
     if(t.length>BIG_TEXT) setBigText(t); else { clearBigText(); $('text').value=t; clearFile(); }
     h.textContent='가져왔습니다 · '+fmtBytes(enc.encode(t).length);
   }catch(e){ h.className='hint err'; h.textContent='클립보드 읽기 실패 ('+(e.message||e)+') — 화면을 한 번 클릭하고 Ctrl+V로 붙여넣으세요.'; }
@@ -735,8 +749,17 @@ $('clipread').onclick=async()=>{
 document.addEventListener('paste',e=>{
   if(!isSend()) return;
   const cd=e.clipboardData; if(!cd) return;
-  const it=[...cd.items].find(x=>x.kind==='file'&&/^image\/(png|jpeg)$/.test(x.type));
-  if(it){ const b=it.getAsFile(); if(b){ e.preventDefault(); e.stopPropagation(); useClipImage(b); } }
+  const items=[...cd.items].filter(x=>x.kind==='file'&&/^image\//.test(x.type));
+  if(!items.length && !(cd.types||[]).includes('Files')) {
+    const b=imgFromHtml(cd.getData('text/html')); if(b){ e.preventDefault(); e.stopPropagation(); useClipImage(b); }
+    return;
+  }
+  e.preventDefault(); e.stopPropagation();
+  const b=items.map(x=>x.getAsFile()).find(x=>x&&x.size) || [...(cd.files||[])].find(x=>x.size&&/^image\//.test(x.type));
+  if(b){ useClipImage(b); return; }
+  // the paste carried an empty picture: try the other way of reading the clipboard before giving up
+  readClipPicture().then(p=>{ if(p instanceof Blob) useClipImage(p); else { const h=$('cliphint'); h.className='hint err'; h.textContent=EMPTY_PIC; } })
+    .catch(()=>{ const h=$('cliphint'); h.className='hint err'; h.textContent=EMPTY_PIC; });
 },true);
 // calibration: incompressible random bytes, so the phone's numbers reflect the real optical throughput
 $('calib').onclick=()=>{
@@ -781,6 +804,7 @@ async function prepare(){
   const src = await loadSource();
   if(version!==sourceVersion) return false;
   if(!src){ $('prepinfo').textContent='파일 또는 텍스트를 넣어주세요.'; $('prepinfo').className='hint err'; return false; }
+  if(!src.files && src.data && !src.data.length){ $('prepinfo').textContent='보낼 내용이 비어 있습니다(0 B).'; $('prepinfo').className='hint err'; return false; }
   const info=t=>{ $('prepinfo').className='hint'; $('prepinfo').textContent=t; };
   info('압축 준비 중…');
   await new Promise(r=>setTimeout(r,20));
