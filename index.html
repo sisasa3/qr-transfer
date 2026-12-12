@@ -632,16 +632,39 @@ $('text').addEventListener('paste',e=>{
   if(bigText!==null || t.length>BIG_TEXT){ e.preventDefault(); if(t) setBigText(t); }
 });
 $('text').addEventListener('keydown',e=>{ if(bigText!==null && !(e.ctrlKey||e.metaKey) && e.key.length===1){ e.preventDefault(); } });
+// Clipboard → sender: a picture (e.g. from the Snipping Tool) becomes a PNG file to send; otherwise text.
+function capName(type){ const d=new Date(), p=n=>String(n).padStart(2,'0'); return `capture-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.${type==='image/jpeg'?'jpg':'png'}`; }
+function useClipImage(blob){
+  const f=new File([blob],capName(blob.type),{type:blob.type||'image/png'});
+  const dt=new DataTransfer(); dt.items.add(f); $('file').files=dt.files;
+  clearBigText(); showFile(f);
+  const h=$('cliphint'); h.className='hint'; h.textContent='클립보드 그림을 가져왔습니다 · '+fmtBytes(f.size);
+}
 $('clipread').onclick=async()=>{
   const h=$('cliphint'); h.className='hint';
   try{
-    if(!navigator.clipboard||!navigator.clipboard.readText) throw new Error('이 브라우저는 클립보드 읽기를 지원하지 않습니다');
+    if(!navigator.clipboard) throw new Error('이 브라우저는 클립보드 읽기를 지원하지 않습니다');
+    if(navigator.clipboard.read){
+      try{
+        for(const item of await navigator.clipboard.read()){
+          const type=item.types.find(t=>/^image\/(png|jpeg)$/.test(t));
+          if(type){ useClipImage(await item.getType(type)); return; }
+        }
+      }catch(e){ if(e&&e.name==='NotAllowedError') throw e; }
+    }
     const t=await navigator.clipboard.readText();
-    if(!t){ h.textContent='클립보드에 텍스트가 없습니다.'; return; }
+    if(!t){ h.textContent='클립보드에 텍스트나 그림이 없습니다.'; return; }
     if(t.length>BIG_TEXT) setBigText(t); else { clearBigText(); $('text').value=t; clearFile(); }
     h.textContent='가져왔습니다 · '+fmtBytes(enc.encode(t).length);
-  }catch(e){ h.className='hint err'; h.textContent='클립보드 읽기 실패 ('+(e.message||e)+') — 텍스트 칸을 클릭하고 Ctrl+V로 붙여넣으세요.'; }
+  }catch(e){ h.className='hint err'; h.textContent='클립보드 읽기 실패 ('+(e.message||e)+') — 화면을 한 번 클릭하고 Ctrl+V로 붙여넣으세요.'; }
 };
+// Ctrl+V anywhere on the send screen: a pasted picture is taken as a file (text keeps going to the text box)
+document.addEventListener('paste',e=>{
+  if(!isSend()) return;
+  const cd=e.clipboardData; if(!cd) return;
+  const it=[...cd.items].find(x=>x.kind==='file'&&/^image\/(png|jpeg)$/.test(x.type));
+  if(it){ const b=it.getAsFile(); if(b){ e.preventDefault(); e.stopPropagation(); useClipImage(b); } }
+},true);
 // calibration: incompressible random bytes, so the phone's numbers reflect the real optical throughput
 $('calib').onclick=()=>{
   clearBigText(); clearFile();
@@ -1296,10 +1319,10 @@ async function autoCopy(data, text, name){
     if(item.kind==='text') await navigator.clipboard.writeText(text);
     else await navigator.clipboard.write([new ClipboardItem({'image/png':new Blob([data],{type:'image/png'})})]);
   };
-  const what=item.kind==='text'?'텍스트':'그림';
-  const done=()=>{ $('copy').textContent='클립보드에 복사됨'; $('rnote').textContent=`받은 ${what}를 클립보드에 넣었어요. 바로 붙여넣기 하면 됩니다.`; };
+  const what=item.kind==='text'?'텍스트':'그림', eul=item.kind==='text'?'를':'을', ga=item.kind==='text'?'가':'이';
+  const done=()=>{ $('copy').textContent='클립보드에 복사됨'; $('rnote').textContent=`받은 ${what}${eul} 클립보드에 넣었어요. 바로 붙여넣기 하면 됩니다.`; };
   try{ if(!navigator.clipboard) throw 0; await doCopy(); done(); return; }catch(e){}
-  $('rnote').textContent=`화면 아무 곳이나 한 번 누르면 받은 ${what}가 클립보드에 들어갑니다.`;
+  $('rnote').textContent=`화면 아무 곳이나 한 번 누르면 받은 ${what}${ga} 클립보드에 들어갑니다.`;
   const once=async()=>{
     document.removeEventListener('click',once,true);
     try{ await doCopy(); done(); }
