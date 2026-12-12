@@ -272,12 +272,12 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
     <div class="step">
       <div class="head"><span class="eyebrow">2 · 전송 모드</span><a href="#" id="detailtoggle">세부 설정</a></div>
       <div class="presets" id="presets">
-        <button type="button" data-ver="20" data-ec="M" data-grid="1x1" data-fps="8" aria-pressed="false"><b>안정</b><small>V20 · M<br>1장 · 8/초</small></button>
         <button type="button" data-ver="30" data-ec="L" data-grid="3x2" data-fps="10" aria-pressed="true"><b>카메라 고속</b><small>V30 · L<br>6장 · 10/초</small></button>
         <button type="button" data-ver="30" data-ec="L" data-grid="4x2" data-fps="12" aria-pressed="false"><b>카메라 최대</b><small>V30 · L<br>8장 · 12/초</small></button>
+        <button type="button" data-ver="30" data-ec="L" data-grid="4x2" data-fps="15" aria-pressed="false"><b>쿨러</b><small>V30 · L<br>8장 · 15/초 · 폰 쿨러</small></button>
         <button type="button" data-ver="40" data-ec="L" data-grid="5x2" data-fps="10" data-px="1" aria-pressed="false"><b>화면 읽기</b><small>V40 · L<br>10장 · 10/초 · VDI</small></button>
       </div>
-      <p class="hint">항상 <b style="color:var(--ink);font-weight:500">전체화면</b>으로 트세요. <b style="color:var(--ink);font-weight:500">카메라 고속</b>은 폰을 세로로 들어도 됩니다. <b style="color:var(--ink);font-weight:500">카메라 최대</b>는 폰을 가로로 눕혀 거치대에 고정하세요. 받기 화면의 4K는 꺼 두는 게 빠르고 폰도 덜 뜨거워집니다(QR이 너무 작게 찍힐 때만 켜세요). <b style="color:var(--ink);font-weight:500">화면 읽기</b>는 같은 PC의 VDI 창을 읽을 때 씁니다. 폰의 포착률이 90% 아래로 떨어지면 속도를 내리고, 그래도 낮으면 한 단계 아래 모드로 바꾸세요. 놓친 장을 기다릴 필요 없이 틀어두면 됩니다.</p>
+      <p class="hint">항상 <b style="color:var(--ink);font-weight:500">전체화면</b>으로 트세요. <b style="color:var(--ink);font-weight:500">카메라 고속</b>은 폰을 세로로 들어도 됩니다. <b style="color:var(--ink);font-weight:500">카메라 최대</b>는 폰을 가로로 눕혀 거치대에 고정하세요. <b style="color:var(--ink);font-weight:500">쿨러</b>는 카메라 최대와 같은 배치에 더 빨리 넘깁니다. 폰에 쿨러를 붙였거나 충분히 식혔을 때 쓰고, 받기 화면의 해독기를 4개로 두세요. 받기 화면의 4K는 꺼 두는 게 빠르고 폰도 덜 뜨거워집니다(QR이 너무 작게 찍힐 때만 켜세요). <b style="color:var(--ink);font-weight:500">화면 읽기</b>는 같은 PC의 VDI 창을 읽을 때 씁니다. 폰의 포착률이 90% 아래로 떨어지면 속도를 내리고, 그래도 낮으면 한 단계 아래 모드로 바꾸세요. 놓친 장을 기다릴 필요 없이 틀어두면 됩니다.</p>
       <div class="detail" id="detail" hidden>
         <label class="field">QR 버전
           <select id="ver">
@@ -381,6 +381,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
     <div class="foot">
       <button type="button" id="selftest">자가 테스트</button>
       <button type="button" id="hires">4K 끔</button>
+      <button type="button" id="wkn">해독기 3개</button>
       <span id="testinfo"></span>
       <a href="?mode=send">이 기기에서 보내기</a>
     </div>
@@ -1210,7 +1211,7 @@ postMessage({id:d.id,texts,pos,ms:performance.now()-t});};`;
     const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
     let wasm=null;
     if(inlWasm){ const bin=atob(inlWasm); wasm=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) wasm[i]=bin.charCodeAt(i); }
-    const forced=+new URLSearchParams(location.search).get('workers'), n=forced>0?Math.min(8,forced):Math.max(1,Math.min(3,(navigator.hardwareConcurrency||2)-1));   // 3: a fourth added heat, not speed, in phone tests
+    const forced=+new URLSearchParams(location.search).get('workers'), n=forced>0?Math.min(8,forced):Math.max(1,Math.min(wkWant,(navigator.hardwareConcurrency||2)-1));   // 3 by default; 4 pays off only on a cooled phone
     wkState='loading';
     for(let k=0;k<n;k++){
       const ent={w:new Worker(url),ready:false,off:false,pend:new Map()};
@@ -1244,6 +1245,7 @@ async function decodeImage(canvas,img){
 // ---------- RECEIVER ----------
 let stream=null, scanning=false, rx=null, resultBlob=null, resultName='', resultText=null, uiQueued=false;
 let importing=false, testing=false;
+let wkWant=localStorage.getItem('qr-workers')==='4'?4:3;
 let hiRes=localStorage.getItem('qr-hires')==='1';   // 1080p unless 4K is turned on: 4K capture heats the phone and wasn't faster in tests
 const video=$('video'), work=document.createElement('canvas'), wg=work.getContext('2d',{willReadFrequently:true});
 let dbgFrames=0, dbgHits=0, decMs=0, perFrame=0, dbgT=0, mainBusy=false, noBitmap=false, frameNo=0, decTimes=[], lastW=0;
@@ -1261,6 +1263,10 @@ if(!isSend()) initWorker();
 function setHiresUI(){ $('hires').textContent='4K '+(hiRes?'켬':'끔'); }
 setHiresUI();
 $('hires').onclick=()=>{ hiRes=!hiRes; localStorage.setItem('qr-hires',hiRes?'1':'0'); setHiresUI(); if(scanning&&src==='cam'){ stopCam(); $('start').click(); } };
+function setWkUI(){ const n=+new URLSearchParams(location.search).get('workers'); $('wkn').textContent='해독기 '+(n>0?Math.min(8,n):wkWant)+'개'; }
+setWkUI();
+$('wkn').onclick=()=>{ wkWant=wkWant===4?3:4; localStorage.setItem('qr-workers',String(wkWant)); setWkUI();
+  const old=pool; pool=[]; wkReady=false; wkState='-'; old.forEach(e=>{ e.w.terminate(); e.pend.forEach(r=>r({texts:[],pos:[],ms:0})); e.pend.clear(); }); initWorker(); };
 
 const canScreen=!!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia)&&!matchMedia('(pointer:coarse)').matches;
 let src=null, lastHit=0, quietWarned=false;   // src: 'cam' | 'screen' | null
