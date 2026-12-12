@@ -721,6 +721,10 @@ function imgFromHtml(html){
 // Some PCs (security software, remote desktop) hand over the picture's format with no data in it:
 // then say so plainly instead of sending an empty file.
 const EMPTY_PIC='클립보드에 그림 형식만 있고 내용이 비어 있습니다(0 B). 이 PC의 보안 프로그램이나 원격 환경이 그림 복사를 막는 경우입니다. 캡처도구에서 Ctrl+S로 파일 저장한 뒤 그 파일을 끌어다 놓으세요.';
+function useClipText(t){
+  if(t.length>BIG_TEXT) setBigText(t); else { clearBigText(); $('text').value=t; clearFile(); }
+  const h=$('cliphint'); h.className='hint'; h.textContent='가져왔습니다 · '+fmtBytes(enc.encode(t).length);
+}
 async function readClipPicture(){   // → Blob | 'empty' | null
   if(!navigator.clipboard||!navigator.clipboard.read) return null;
   let sawEmpty=false;
@@ -736,10 +740,12 @@ $('clipread').onclick=async()=>{
   const h=$('cliphint'); h.className='hint';
   try{
     if(!navigator.clipboard) throw new Error('이 브라우저는 클립보드 읽기를 지원하지 않습니다');
+    const t0=await navigator.clipboard.readText().catch(e=>{ if(e&&e.name==='NotAllowedError') throw e; return ''; });
+    if(t0){ useClipText(t0); return; }
     let pic=null;
     try{ pic=await readClipPicture(); }catch(e){ if(e&&e.name==='NotAllowedError') throw e; }
     if(pic instanceof Blob){ useClipImage(pic); return; }
-    const t=await navigator.clipboard.readText().catch(()=> '');
+    const t='';
     if(!t){ h.className=pic==='empty'?'hint err':'hint'; h.textContent=pic==='empty'?EMPTY_PIC:'클립보드에 텍스트나 그림이 없습니다.'; return; }
     if(t.length>BIG_TEXT) setBigText(t); else { clearBigText(); $('text').value=t; clearFile(); }
     h.textContent='가져왔습니다 · '+fmtBytes(enc.encode(t).length);
@@ -749,6 +755,11 @@ $('clipread').onclick=async()=>{
 document.addEventListener('paste',e=>{
   if(!isSend()) return;
   const cd=e.clipboardData; if(!cd) return;
+  const txt=cd.getData('text/plain');
+  if(txt){   // Excel, Word, web pages: the text is what we want, even if a picture of it came along
+    if(e.target===$('text')) return;   // the text box's own paste handling takes it
+    e.preventDefault(); e.stopPropagation(); useClipText(txt); return;
+  }
   const items=[...cd.items].filter(x=>x.kind==='file'&&/^image\//.test(x.type));
   if(!items.length && !(cd.types||[]).includes('Files')) {
     const b=imgFromHtml(cd.getData('text/html')); if(b){ e.preventDefault(); e.stopPropagation(); useClipImage(b); }
