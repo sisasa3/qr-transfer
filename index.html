@@ -253,10 +253,6 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
   <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>QR 전송</div>
   <div class="right">
     <p class="hint">폰에서 같은 주소를 열면 받기 화면이 뜹니다 · <a href="?mode=recv" id="gorecv">이 기기에서 받기</a></p>
-    <button class="btn ghost" id="fs" disabled>
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
-      전체화면
-    </button>
   </div>
 </header>
 
@@ -286,7 +282,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
         <button type="button" data-ver="30" data-ec="L" data-grid="4x2" data-fps="20" aria-pressed="false"><b>쿨러</b><small>V30 · L<br>8장 · 20/초 · 폰 쿨러</small></button>
         <button type="button" data-ver="40" data-ec="L" data-grid="5x2" data-fps="10" data-px="1" aria-pressed="false"><b>화면 읽기</b><small>V40 · L<br>10장 · 10/초 · VDI</small></button>
       </div>
-      <p class="hint">항상 <b style="color:var(--ink);font-weight:500">전체화면</b>으로 트세요. <b style="color:var(--ink);font-weight:500">카메라 고속</b>은 폰을 세로로 들어도 됩니다. <b style="color:var(--ink);font-weight:500">카메라 최대</b>는 폰을 가로로 눕혀 거치대에 고정하세요. <b style="color:var(--ink);font-weight:500">쿨러</b>는 카메라 최대와 같은 배치를 초당 20장으로 넘깁니다. 폰에 쿨러를 붙였을 때 쓰고, 받는 폰의 해독기는 기본값 8개 그대로 두세요. 받기 화면의 4K는 꺼 두는 게 빠르고 폰도 덜 뜨거워집니다(QR이 너무 작게 찍힐 때만 켜세요). <b style="color:var(--ink);font-weight:500">화면 읽기</b>는 같은 PC의 VDI 창을 읽을 때 씁니다. 폰의 포착률이 90% 아래로 떨어지면 속도를 내리고, 그래도 낮으면 한 단계 아래 모드로 바꾸세요. 놓친 장을 기다릴 필요 없이 틀어두면 됩니다.</p>
+      <p class="hint"><b style="color:var(--ink);font-weight:500">전체화면 재생</b>을 누르면 전체화면으로 바로 틉니다(Space는 재생/정지만). <b style="color:var(--ink);font-weight:500">카메라 고속</b>은 폰을 세로로 들어도 됩니다. <b style="color:var(--ink);font-weight:500">카메라 최대</b>는 폰을 가로로 눕혀 거치대에 고정하세요. <b style="color:var(--ink);font-weight:500">쿨러</b>는 카메라 최대와 같은 배치를 초당 20장으로 넘깁니다. 폰에 쿨러를 붙였을 때 쓰고, 받는 폰의 해독기는 기본값 8개 그대로 두세요. 받기 화면의 4K는 꺼 두는 게 빠르고 폰도 덜 뜨거워집니다(QR이 너무 작게 찍힐 때만 켜세요). <b style="color:var(--ink);font-weight:500">화면 읽기</b>는 같은 PC의 VDI 창을 읽을 때 씁니다. 폰의 포착률이 90% 아래로 떨어지면 속도를 내리고, 그래도 낮으면 한 단계 아래 모드로 바꾸세요. 놓친 장을 기다릴 필요 없이 틀어두면 됩니다.</p>
       <div class="detail" id="detail" hidden>
         <label class="field">QR 버전
           <select id="ver">
@@ -333,7 +329,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
       <button class="btn fsclose" id="fsclose">닫기</button>
     </div>
     <div class="transport">
-      <button class="btn light" id="play" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" id="playicon"><path d="M7 4v16l13-8z"/></svg><span id="playlabel">재생</span> <kbd>Space</kbd></button>
+      <button class="btn light" id="play" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" id="playicon"><path d="M7 4v16l13-8z"/></svg><span id="playlabel">전체화면 재생</span> <kbd>Space</kbd></button>
       <button class="btn" id="qrexport" disabled>QR 묶음 다운로드</button>
       <div class="speed">
         <label for="fps">속도</label>
@@ -1036,9 +1032,9 @@ async function prepare(){
   $('s-size').textContent = z!=='raw' ? `${fmtBytes(src.data.length)} → ${fmtBytes(payload.length)}` : fmtBytes(src.data.length);
   $('s-count').textContent = `V${st.ver}·${st.ec} × ${tx.G}`;
   updateEta();
-  $('prepinfo').textContent = `${src.name} · ${src.how} · 블록 ${K}개 × ${B} B · 전체화면으로 틀어두고 폰으로 비추세요.`;
+  $('prepinfo').textContent = `${src.name} · ${src.how} · 블록 ${K}개 × ${B} B · 전체화면 재생을 누르고 폰으로 비추세요.`;
   $('stageempty').hidden=true; $('qr').hidden=false;
-  ['play','fs'].forEach(id=>$(id).disabled=false);
+  $('play').disabled=false;
   try{ showFrame(buildFrame(0)); seq=tx.G; }
   catch(e){ $('prepinfo').textContent='QR 생성 실패: '+(e.message||e); $('prepinfo').className='hint err'; return false; }
   preparedVersion=version;
@@ -1164,7 +1160,7 @@ function pump(){
   if(queue.length<ahead) pumpT=setTimeout(pump,0);
 }
 function tick(){ if(queue.length){ drawTimes.push(performance.now()); showFrame(queue.shift()); } if(!pumpT) pumpT=setTimeout(pump,0); }
-function setPlayUI(on){ $('playlabel').textContent=on?'일시정지':'재생'; $('playicon').innerHTML=on?'<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>':'<path d="M7 4v16l13-8z"/>'; }
+function setPlayUI(on){ $('playlabel').textContent=on?'일시정지':'전체화면 재생'; $('playicon').innerHTML=on?'<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>':'<path d="M7 4v16l13-8z"/>'; }
 // Frames change on the screen's refresh beats (requestAnimationFrame), a whole number of beats apart, so
 // every frame stays up the same time. A plain timer drifts against the refresh (75 Hz, 144 Hz, 59.94 Hz
 // screens) and leaves some frames up one beat less — those are the ones the phone misses. A frame that
@@ -1186,15 +1182,15 @@ function startPlay(){ if(!tx) return; playing=true; setPlayUI(true); drawTimes=[
   rafId=requestAnimationFrame(frameLoop);
   timer=setInterval(()=>{ if(performance.now()-lastRaf>300) tick(); },1000/+$('fps').value); }
 function stopPlay(){ playing=false; setPlayUI(false); if(rafId){cancelAnimationFrame(rafId);rafId=null;} if(timer){clearInterval(timer);timer=null;} if(pumpT){clearTimeout(pumpT);pumpT=null;} }
-$('play').onclick=()=>playing?stopPlay():startPlay();
+// one button: start = fullscreen + play; while playing it stops. Space only plays/pauses (see keydown).
+$('play').onclick=()=>{ if(playing) stopPlay(); else { setFs(true); startPlay(); } };
 function setFs(on){ document.body.classList.toggle('fs',on); requestAnimationFrame(()=>{ if(shown) fitDraw(shown); }); }
-$('fs').onclick=()=>{ setFs(true); if(!playing) startPlay(); };
 $('fsclose').onclick=()=>setFs(false);
 document.addEventListener('keydown',e=>{
   if(!isSend()) return;
   const tag=(e.target.tagName||'').toLowerCase(); if(tag==='input'||tag==='textarea'||tag==='select') return;
   if(e.key==='Escape') setFs(false);
-  if(e.key===' '&&tx){ e.preventDefault(); $('play').click(); }
+  if(e.key===' '&&tx){ e.preventDefault(); playing?stopPlay():startPlay(); }
 });
 
 // ---------- DECODER ----------
