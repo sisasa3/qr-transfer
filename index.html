@@ -231,6 +231,15 @@ body:not([data-src=cam]) #recv .frame{display:none}
 #multi .f span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
 #multi .f small{color:var(--mute);font-family:var(--mono);font-size:11px}
 pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);border:1px solid var(--border);border-radius:10px;padding:10px;max-height:160px;overflow:auto;font-size:12px;margin:0;font-family:var(--mono)}
+.wkpick{margin:0 0 12px}
+.wkrow{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mute)}
+.seg{display:flex;flex:1;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.seg button{flex:1;border:0;background:none;color:var(--mute);padding:7px 0;font-size:13px}
+.seg button+button{border-left:1px solid var(--border)}
+.seg button[aria-pressed=true]{background:#12201b;color:var(--accent);font-weight:600}
+.seg button:disabled{opacity:.35}
+#wkhint{margin:6px 0 0;font-size:12px;line-height:1.5;color:var(--dim)}
+#wkhint b{color:var(--ink);font-weight:500}
 .sheet .foot{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--dim)}
 .sheet .foot a{color:var(--dim)}
 .sheet .foot button{border:0;background:none;color:var(--dim);padding:0;font-size:12px;text-decoration:underline}
@@ -274,10 +283,10 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
       <div class="presets" id="presets">
         <button type="button" data-ver="30" data-ec="L" data-grid="3x2" data-fps="10" aria-pressed="true"><b>카메라 고속</b><small>V30 · L<br>6장 · 10/초</small></button>
         <button type="button" data-ver="30" data-ec="L" data-grid="4x2" data-fps="12" aria-pressed="false"><b>카메라 최대</b><small>V30 · L<br>8장 · 12/초</small></button>
-        <button type="button" data-ver="30" data-ec="L" data-grid="4x2" data-fps="15" aria-pressed="false"><b>쿨러</b><small>V30 · L<br>8장 · 15/초 · 폰 쿨러</small></button>
+        <button type="button" data-ver="30" data-ec="L" data-grid="4x2" data-fps="20" aria-pressed="false"><b>쿨러</b><small>V30 · L<br>8장 · 20/초 · 폰 쿨러</small></button>
         <button type="button" data-ver="40" data-ec="L" data-grid="5x2" data-fps="10" data-px="1" aria-pressed="false"><b>화면 읽기</b><small>V40 · L<br>10장 · 10/초 · VDI</small></button>
       </div>
-      <p class="hint">항상 <b style="color:var(--ink);font-weight:500">전체화면</b>으로 트세요. <b style="color:var(--ink);font-weight:500">카메라 고속</b>은 폰을 세로로 들어도 됩니다. <b style="color:var(--ink);font-weight:500">카메라 최대</b>는 폰을 가로로 눕혀 거치대에 고정하세요. <b style="color:var(--ink);font-weight:500">쿨러</b>는 카메라 최대와 같은 배치에 더 빨리 넘깁니다. 폰에 쿨러를 붙였거나 충분히 식혔을 때 쓰고, 받기 화면의 해독기를 4개로 두세요. 받기 화면의 4K는 꺼 두는 게 빠르고 폰도 덜 뜨거워집니다(QR이 너무 작게 찍힐 때만 켜세요). <b style="color:var(--ink);font-weight:500">화면 읽기</b>는 같은 PC의 VDI 창을 읽을 때 씁니다. 폰의 포착률이 90% 아래로 떨어지면 속도를 내리고, 그래도 낮으면 한 단계 아래 모드로 바꾸세요. 놓친 장을 기다릴 필요 없이 틀어두면 됩니다.</p>
+      <p class="hint">항상 <b style="color:var(--ink);font-weight:500">전체화면</b>으로 트세요. <b style="color:var(--ink);font-weight:500">카메라 고속</b>은 폰을 세로로 들어도 됩니다. <b style="color:var(--ink);font-weight:500">카메라 최대</b>는 폰을 가로로 눕혀 거치대에 고정하세요. <b style="color:var(--ink);font-weight:500">쿨러</b>는 카메라 최대와 같은 배치를 초당 20장으로 넘깁니다. 폰에 쿨러를 붙였을 때 쓰고, 받는 폰의 해독기를 4개 이상으로 두세요. 받기 화면의 4K는 꺼 두는 게 빠르고 폰도 덜 뜨거워집니다(QR이 너무 작게 찍힐 때만 켜세요). <b style="color:var(--ink);font-weight:500">화면 읽기</b>는 같은 PC의 VDI 창을 읽을 때 씁니다. 폰의 포착률이 90% 아래로 떨어지면 속도를 내리고, 그래도 낮으면 한 단계 아래 모드로 바꾸세요. 놓친 장을 기다릴 필요 없이 틀어두면 됩니다.</p>
       <div class="detail" id="detail" hidden>
         <label class="field">QR 버전
           <select id="ver">
@@ -378,10 +387,13 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
       <button class="btn" id="qrimport">QR 묶음 불러오기</button>
       <input type="file" id="qrfiles" accept=".zip,.png,.jpg,.jpeg,.webp,application/zip,image/png,image/jpeg,image/webp" multiple hidden>
     </div>
+    <div class="wkpick">
+      <div class="wkrow"><span>해독기</span><div class="seg" id="wkseg"><button type="button" data-n="3">3개</button><button type="button" data-n="4">4개</button><button type="button" data-n="5">5개</button><button type="button" data-n="6">6개</button></div></div>
+      <p id="wkhint"></p>
+    </div>
     <div class="foot">
       <button type="button" id="selftest">자가 테스트</button>
       <button type="button" id="hires">4K 끔</button>
-      <button type="button" id="wkn">해독기 3개</button>
       <span id="testinfo"></span>
       <a href="?mode=send">이 기기에서 보내기</a>
     </div>
@@ -1245,7 +1257,7 @@ async function decodeImage(canvas,img){
 // ---------- RECEIVER ----------
 let stream=null, scanning=false, rx=null, resultBlob=null, resultName='', resultText=null, uiQueued=false;
 let importing=false, testing=false;
-let wkWant=localStorage.getItem('qr-workers')==='4'?4:3;
+let wkWant=Math.min(6,Math.max(3,+localStorage.getItem('qr-workers')||3)), bestDec=0;
 let hiRes=localStorage.getItem('qr-hires')==='1';   // 1080p unless 4K is turned on: 4K capture heats the phone and wasn't faster in tests
 const video=$('video'), work=document.createElement('canvas'), wg=work.getContext('2d',{willReadFrequently:true});
 let dbgFrames=0, dbgHits=0, decMs=0, perFrame=0, dbgT=0, mainBusy=false, noBitmap=false, frameNo=0, decTimes=[], lastW=0;
@@ -1263,10 +1275,19 @@ if(!isSend()) initWorker();
 function setHiresUI(){ $('hires').textContent='4K '+(hiRes?'켬':'끔'); }
 setHiresUI();
 $('hires').onclick=()=>{ hiRes=!hiRes; localStorage.setItem('qr-hires',hiRes?'1':'0'); setHiresUI(); if(scanning&&src==='cam'){ stopCam(); $('start').click(); } };
-function setWkUI(){ const n=+new URLSearchParams(location.search).get('workers'); $('wkn').textContent='해독기 '+(n>0?Math.min(8,n):wkWant)+'개'; }
+const WK_TIP={3:'기본. 쿨러 없이 받을 때 → 보내는 쪽 <b>카메라 최대</b>(초당 12장).',
+  4:'폰 쿨러를 붙였을 때 → 보내는 쪽 <b>쿨러</b>(초당 20장).',
+  5:'시험용. <b>쿨러</b>(초당 20장)에서 놓치는 장을 더 줄여 봅니다. 폰이 더 뜨거워질 수 있어요.',
+  6:'시험용. 5개보다 빨라지지 않으면 4~5개로 돌아가세요.'};
+const wkMax=()=>Math.max(1,(navigator.hardwareConcurrency||2)-1);
+const wkNow=()=>{ const n=+new URLSearchParams(location.search).get('workers'); return n>0?Math.min(8,n):Math.min(wkWant,wkMax()); };
+function recRate(d){ return [30,20,15,12,10].find(r=>r<=d*0.85)||8; }   // whole beats of a 60 Hz screen
+function setWkUI(){ const n=wkNow();
+  $('wkseg').querySelectorAll('button').forEach(b=>{ b.setAttribute('aria-pressed',+b.dataset.n===n); b.disabled=+b.dataset.n>wkMax(); });
+  $('wkhint').innerHTML=(WK_TIP[n]||'')+(bestDec?` <br>방금 측정: 초당 해독 ${bestDec.toFixed(1)} → 보내는 속도 <b>초당 ${recRate(bestDec)}장</b>까지 권장.`:''); }
 setWkUI();
-$('wkn').onclick=()=>{ wkWant=wkWant===4?3:4; localStorage.setItem('qr-workers',String(wkWant)); setWkUI();
-  const old=pool; pool=[]; wkReady=false; wkState='-'; old.forEach(e=>{ e.w.terminate(); e.pend.forEach(r=>r({texts:[],pos:[],ms:0})); e.pend.clear(); }); initWorker(); };
+$('wkseg').querySelectorAll('button').forEach(b=>b.onclick=()=>{ if(b.disabled||+b.dataset.n===wkWant) return; wkWant=+b.dataset.n; localStorage.setItem('qr-workers',String(wkWant)); bestDec=0; setWkUI();
+  const old=pool; pool=[]; wkReady=false; wkState='-'; old.forEach(e=>{ e.w.terminate(); e.pend.forEach(r=>r({texts:[],pos:[],ms:0})); e.pend.clear(); }); initWorker(); });
 
 const canScreen=!!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia)&&!matchMedia('(pointer:coarse)').matches;
 let src=null, lastHit=0, quietWarned=false;   // src: 'cam' | 'screen' | null
@@ -1427,6 +1448,7 @@ function scan(){
     if(Date.now()-dbgT>500){ dbgT=Date.now();
       const now=performance.now(); decTimes=decTimes.filter(t=>t>now-2000); stutters=stutters.filter(x=>x.t>now-10000);
       const nw=readyWorkers().length;
+      if(src==='cam'&&rx.sid&&!rx.done&&rx.t0&&Date.now()-rx.t0>3000){ const dr=decTimes.length/2; if(dr>bestDec+0.5||dr>bestDec*1.05){ bestDec=dr; setWkUI(); } }
       $('dbg').textContent=`${wkReady?'wasm×'+nw:wkState==='loading'?'js (wasm 로딩)':'js'} · ${lastW}px${adaptK<0.99?' (축소 '+Math.round(adaptK*100)+'%)':''}${roi?' · 영역 고정':''} · ${decMs.toFixed(0)}ms · 해독 ${(decTimes.length/2).toFixed(1)}/초 · 프레임당 QR ${perFrame.toFixed(1)} · 끊김 ${stutters.length}회/10초${stutters.length?' (최대 '+Math.round(Math.max(...stutters.map(x=>x.ms)))+'ms)':''}`;
       if(src==='screen' && !rx.done){
         const quiet=Date.now()-lastHit>5000;
