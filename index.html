@@ -224,6 +224,10 @@ body:not([data-src=cam]) #recv .frame{display:none}
 #recv .receive-actions{flex-wrap:wrap}
 .actions .btn{flex:1 1 auto;height:50px;border-radius:12px;font-size:15px;font-weight:600}
 .actions .btn.icon{flex:0 0 50px;width:50px}
+#multi{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+#multi .f{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--field)}
+#multi .f span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+#multi .f small{color:var(--mute);font-family:var(--mono);font-size:11px}
 pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);border:1px solid var(--border);border-radius:10px;padding:10px;max-height:160px;overflow:auto;font-size:12px;margin:0;font-family:var(--mono)}
 .sheet .foot{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--dim)}
 .sheet .foot a{color:var(--dim)}
@@ -254,7 +258,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7cf5c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>
         <div class="name" id="dropname">파일을 끌어다 놓거나 클릭</div>
         <div class="sub" id="dropsub">어떤 형식이든 · 수백 KB까지 권장</div>
-        <input type="file" id="file" aria-label="파일 선택">
+        <input type="file" id="file" multiple aria-label="파일 선택">
       </div>
       <label class="field"><span class="textlabel">또는 텍스트 <button type="button" class="linkbtn" id="textclear" hidden>지우기</button></span>
         <textarea id="text" placeholder="붙여넣기 (Ctrl+V)" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
@@ -361,6 +365,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
           <button class="btn primary" id="save">파일 저장</button>
           <button class="btn" id="copy">텍스트 복사</button>
         </div>
+        <div id="multi" hidden></div>
         <pre class="preview" id="preview"></pre>
       </div>
     </div>
@@ -606,11 +611,14 @@ $('detailtoggle').onclick=e=>{ e.preventDefault(); const h=!$('detail').hidden; 
 
 // drop zone
 const drop=$('drop');
-function showFile(f){ invalidateExport(); calib=null; drop.classList.add('has'); $('dropname').textContent=f.name; $('dropsub').textContent=fmtBytes(f.size)+' · 바꾸려면 다시 선택'; $('text').value=''; }
-$('file').onchange=()=>{ const f=$('file').files[0]; if(f){ clearBigText(); showFile(f); } };
+function showFile(f){ showFiles([f]); }
+function showFiles(fs){ invalidateExport(); calib=null; drop.classList.add('has'); const n=fs.length, total=fs.reduce((a,f)=>a+f.size,0);
+  $('dropname').textContent = n>1 ? `${fs[0].name} 외 ${n-1}개` : fs[0].name;
+  $('dropsub').textContent = fmtBytes(total)+(n>1?` · ${n}개를 한 번에 보냅니다`:'')+' · 바꾸려면 다시 선택'; $('text').value=''; }
+$('file').onchange=()=>{ const fs=[...$('file').files]; if(fs.length){ clearBigText(); showFiles(fs); } };
 ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over');}));
 ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over');}));
-drop.addEventListener('drop',e=>{ const f=e.dataTransfer.files[0]; if(!f){ const t=e.dataTransfer.getData('text/plain'); if(t){ if(t.length>BIG_TEXT) setBigText(t); else { clearBigText(); $('text').value=t; } } return; } const dt=new DataTransfer(); dt.items.add(f); $('file').files=dt.files; showFile(f); clearBigText(); });
+drop.addEventListener('drop',e=>{ const fs=[...e.dataTransfer.files].filter(x=>x.size||x.type), f=fs[0]; if(!f){ const t=e.dataTransfer.getData('text/plain'); if(t){ if(t.length>BIG_TEXT) setBigText(t); else { clearBigText(); $('text').value=t; } } return; } const dt=new DataTransfer(); fs.forEach(x=>dt.items.add(x)); $('file').files=dt.files; showFiles(fs); clearBigText(); });
 function clearFile(){ calib=null; if($('file').files.length||drop.classList.contains('has')){ $('file').value=''; drop.classList.remove('has'); $('dropname').textContent='파일을 끌어다 놓거나 클릭'; $('dropsub').textContent='텍스트가 우선 전송됩니다'; } }
 $('text').oninput=()=>{ invalidateExport(); if($('text').value.trim()) clearFile(); };
 
@@ -680,6 +688,15 @@ async function loadSource(){
   if(bigText!==null) return {name:'text.txt', data:enc.encode(bigText)};
   const t=$('text').value;
   if(t.trim()) return {name:'text.txt', data:enc.encode(t)};
+  const fs=[...$('file').files];
+  if(fs.length>1){
+    // several files travel as one ZIP (stored, not compressed: the whole stream is gzipped afterwards,
+    // which squeezes across files better); the phone unpacks it and offers each file
+    const zip=new JSZip(), used=new Set();
+    for(const x of fs){ let nm=x.name, k=1; while(used.has(nm)){ const m=/^(.*?)(\.[^.]*)?$/.exec(x.name); nm=`${m[1]} (${++k})${m[2]||''}`; } used.add(nm); zip.file(nm,new Uint8Array(await x.arrayBuffer()),{date:new Date(x.lastModified||Date.now())}); }
+    const d=new Date(), p=n=>String(n).padStart(2,'0');
+    return {name:`files-${fs.length}-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.zip`, data:await zip.generateAsync({type:'uint8array',compression:'STORE'}), multi:fs.length};
+  }
   if(f){ return {name:f.name, data:new Uint8Array(await f.arrayBuffer())}; }
   return null;
 }
@@ -698,7 +715,7 @@ async function prepare(){
   await new Promise(r=>setTimeout(r,20));
   let payload=src.data, gz=false;
   try{ const z=pako.gzip(src.data,{level:9}); if(z.length<src.data.length*0.95){ payload=z; gz=true; } }catch(e){}
-  const meta={name:src.name, size:src.data.length, gz, crc:crc32(src.data)};
+  const meta={name:src.name, size:src.data.length, gz, crc:crc32(src.data)}; if(src.multi) meta.multi=src.multi;
   const sha=await sha256(src.data); if(sha) meta.sha=sha;
   if(version!==sourceVersion) return false;
   const mj=enc.encode(JSON.stringify(meta));
@@ -1297,6 +1314,8 @@ async function finish(){
   $('preview').textContent = resultText ? resultText.slice(0,3000)+(resultText.length>3000?'\n…':'') : `(텍스트가 아닌 파일, ${fmtBytes(data.length)})`;
   $('copy').textContent = resultText ? `텍스트 복사${encName==='euc-kr'?' (EUC-KR)':''}` : '텍스트 복사';
   $('copy').disabled=!resultText;
+  $('multi').hidden=true; $('multi').innerHTML=''; $('save').textContent='파일 저장';
+  if(meta.multi && ok) await showMulti(data);
   $('done').hidden=false;
   $('rnote').textContent = ok ? '' : '경고: 체크섬 불일치 — 내용이 손상됐을 수 있습니다.';
   const sec=((Date.now()-r.t0)/1000).toFixed(0);
@@ -1329,6 +1348,24 @@ async function autoCopy(data, text, name){
     catch(e){ if(item.kind==='text') $('copy').click(); else $('rnote').textContent='클립보드에 넣지 못했어요. 파일 저장을 쓰세요.'; }
   };
   document.addEventListener('click',once,true);
+}
+// Several files arrived as one ZIP: list them with a save button each; the main button saves the ZIP.
+async function showMulti(data){
+  let zip; try{ zip=await JSZip.loadAsync(data); }catch(e){ return; }
+  const items=Object.values(zip.files).filter(x=>!x.dir);
+  const box=$('multi'); box.innerHTML='';
+  for(const it of items){
+    const u8=await it.async('uint8array');
+    const row=document.createElement('div'); row.className='f';
+    const nm=document.createElement('span'); nm.textContent=it.name;
+    const sz=document.createElement('small'); sz.textContent=fmtBytes(u8.length);
+    const b=document.createElement('button'); b.className='btn small'; b.textContent='저장';
+    b.onclick=()=>downloadBlob(new Blob([u8],{type:mimeOf(it.name)}),it.name.split('/').pop());
+    row.append(nm,sz,b); box.append(row);
+  }
+  box.hidden=false;
+  $('save').textContent=`전체 ZIP 저장 (${items.length}개)`;
+  $('preview').textContent=`파일 ${items.length}개를 받았습니다. 하나씩 저장하거나 ZIP으로 한 번에 저장하세요.`;
 }
 $('save').onclick=()=>{ if(resultBlob) downloadBlob(resultBlob,resultName); };
 $('copy').onclick=async()=>{
