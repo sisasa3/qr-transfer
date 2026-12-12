@@ -1280,8 +1280,32 @@ async function finish(){
   $('rrate').textContent = `완료 · ${sec}초`; $('rleft').textContent = ok?`체크섬 일치 (${how})`:'';
   $('rstat').textContent = (r.fromFile ? '' : statLine()+' · ')+`QR ${r.dec.seeds.size}장 / 블록 ${r.K}개`;
   if(navigator.vibrate) navigator.vibrate([40,60,40]);
+  if(ok) autoCopy(data, resultText, resultName);
   stopCam();
   $('done').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+// When the received file can live on the clipboard (text, or a PNG picture), put it there right away.
+// Chrome allows this without a tap while the page is in front; where the browser insists on a tap
+// (Safari, or the page lost focus), the next tap anywhere on the page does it.
+async function autoCopy(data, text, name){
+  let item=null;
+  if(text!==null) item={kind:'text'};
+  else if(/\.png$/i.test(name||'') && window.ClipboardItem) item={kind:'png'};
+  if(!item) return;
+  const doCopy=async()=>{
+    if(item.kind==='text') await navigator.clipboard.writeText(text);
+    else await navigator.clipboard.write([new ClipboardItem({'image/png':new Blob([data],{type:'image/png'})})]);
+  };
+  const what=item.kind==='text'?'텍스트':'그림';
+  const done=()=>{ $('copy').textContent='클립보드에 복사됨'; $('rnote').textContent=`받은 ${what}를 클립보드에 넣었어요. 바로 붙여넣기 하면 됩니다.`; };
+  try{ if(!navigator.clipboard) throw 0; await doCopy(); done(); return; }catch(e){}
+  $('rnote').textContent=`화면 아무 곳이나 한 번 누르면 받은 ${what}가 클립보드에 들어갑니다.`;
+  const once=async()=>{
+    document.removeEventListener('click',once,true);
+    try{ await doCopy(); done(); }
+    catch(e){ if(item.kind==='text') $('copy').click(); else $('rnote').textContent='클립보드에 넣지 못했어요. 파일 저장을 쓰세요.'; }
+  };
+  document.addEventListener('click',once,true);
 }
 $('save').onclick=()=>{ if(resultBlob) downloadBlob(resultBlob,resultName); };
 $('copy').onclick=async()=>{
