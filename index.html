@@ -190,8 +190,6 @@ kbd{font-family:var(--mono);font-size:11px;font-weight:400;color:#4b5162}
 #recv{position:relative;min-height:100dvh;display:flex;flex-direction:column;overflow:hidden}
 #recv .cam{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,#1c2029 0%,#0b0d12 70%)}
 #recv video{width:100%;height:100%;object-fit:contain;object-position:50% 18%;display:block}
-#recv .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .08s}
-#recv .flash.on{opacity:.25}
 body[data-src=screen] #recv .frame{display:none}
 body[data-src=screen] #recv video{object-fit:contain}
 #recv .frame{position:absolute;left:14%;right:14%;top:22%;aspect-ratio:1/1;pointer-events:none;transition:left .25s,top .25s,width .25s,height .25s}
@@ -340,7 +338,6 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
 <section id="recv">
   <div class="cam" id="cam">
     <video id="video" playsinline muted autoplay></video>
-    <div class="flash" id="flash"></div>
   </div>
   <div class="frame"><i></i><i></i><i></i><i></i></div>
 
@@ -1379,10 +1376,11 @@ function onText(text,batch){
   rx.seedMin=Math.min(rx.seedMin,seed); rx.seedMax=Math.max(rx.seedMax,seed);
   const now=Date.now(); rx.win.push(now); while(rx.win[0]<now-3000) rx.win.shift();
   if(rx.dec.known===rx.K){ finish(); return true; }
-  if(!uiQueued){ uiQueued=true; requestAnimationFrame(()=>{ uiQueued=false; if(!rx.done){ updateRx(); flash(); } }); }
+  // screen text and bar: at most 4 refreshes a second (no flash effect) so the phone spends its effort on decoding
+  if(!uiQueued){ uiQueued=true; setTimeout(()=>{ uiQueued=false; if(!rx.done) updateRx(); },250); }
   return true;
 }
-function flash(){ const el=$('flash'); el.classList.add('on'); setTimeout(()=>el.classList.remove('on'),80); }
+
 function statLine(){
   const got=rx.dec.seeds.size, span=rx.seedMax-rx.seedMin+1, sec=Math.max(1,(Date.now()-rx.t0)/1000);
   return `포착률 ${Math.round(100*got/span)}% · ${fmtBytes(Math.round(got*rx.B/sec))}/s`;
