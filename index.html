@@ -263,7 +263,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
       <label class="field" style="display:none"><span class="textlabel">또는 텍스트 <button type="button" class="linkbtn" id="textclear" hidden>지우기</button></span>
         <textarea id="text" placeholder="붙여넣기 (Ctrl+V)" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
       </label>
-      <div class="row2"><button type="button" class="btn ghost small" id="clipread">클립보드에서 가져오기</button><button type="button" class="btn ghost small" id="calib" title="무작위 1 MB를 송출해 폰에서 포착률·처리량을 측정">테스트 패턴</button></div>
+      <div class="row2"><button type="button" class="btn ghost small" id="clipread">클립보드에서 가져오기</button><button type="button" class="btn ghost small" id="calib" title="무작위 5 MB를 송출해 폰에서 포착률·처리량을 측정">테스트 패턴</button></div>
       <span class="hint" id="cliphint"></span>
     </div>
 
@@ -684,6 +684,50 @@ LTDecoder.prototype.inact=function(){
   return this.known===K;
 };
 
+// The phone side runs the decoder above in its own worker: received pieces, the equations piling up
+// (tens of MB for a big file) and the final solve stay off the page's main thread, which only hands
+// camera frames to the QR readers and draws the screen — so the camera view never stalls on them.
+// The page keeps just the set of received seeds (for counting and skipping repeats).
+function ltWorkerCode(){
+  const P=LTDecoder.prototype;
+  return `const LT_DENSE=${LT_DENSE}, LT_GE_MAX=${LT_GE_MAX}, ltCdfCache=new Map();
+${mulberry32}\n${ltCdf}\n${ltIndices}\n${xorInto}\n${LTDecoder}
+LTDecoder.prototype.add=${P.add};\nLTDecoder.prototype.solve=${P.solve};\nLTDecoder.prototype.gauss=${P.gauss};\nLTDecoder.prototype.inact=${P.inact};
+let D=null;
+function report(id){
+  if(D.known===D.K){ const out=new Uint8Array(D.K*D.B); D.blocks.forEach((b,i)=>out.set(b,i*D.B)); postMessage({done:true,buf:out.buffer,id},[out.buffer]); D.sent=true; }
+  else postMessage({known:D.known,eqs:D.eqs.size,id});
+}
+onmessage=e=>{ const m=e.data;
+  if(m.init){ D=new LTDecoder(m.sid,m.K); D.B=m.B; return; }
+  if(!D||D.sent) return;
+  if(m.add){ for(let i=0;i<m.add.length;i+=2) if(D.known<D.K) D.add(m.add[i],new Uint8Array(m.add[i+1])); report(); }
+  if(m.settle){ if(D.known<D.K && D.eqs.size>=D.K-D.known) D.inact(); report(m.id); }
+};`;
+}
+let ltWorkerUrl=null;
+function RemoteDec(sid,K,B,onDone){
+  this.K=K; this.known=0; this.eqs={size:0}; this.seeds=new Set(); this.all=null; this.q=[]; this.qT=null; this.waits=new Map(); this.seq=0; this.onDone=onDone;
+  if(!ltWorkerUrl) ltWorkerUrl=URL.createObjectURL(new Blob([ltWorkerCode()],{type:'text/javascript'}));
+  this.w=new Worker(ltWorkerUrl);
+  this.w.onmessage=e=>{ const d=e.data;
+    if(d.done){ this.known=this.K; this.all=new Uint8Array(d.buf); if(this.onDone) this.onDone(this); }
+    else { this.known=Math.max(this.known,d.known); this.eqs.size=d.eqs; }
+    if(d.id && this.waits.has(d.id)){ this.waits.get(d.id)(); this.waits.delete(d.id); } };
+  this.w.postMessage({init:true,sid,K,B});
+}
+RemoteDec.prototype.add=function(seed,data){
+  if(this.known===this.K||this.seeds.has(seed)) return false;
+  this.seeds.add(seed);
+  const c=data.slice(); this.q.push(seed,c.buffer);
+  if(!this.qT) this.qT=setTimeout(()=>this.flush(),0);
+  return true;
+};
+RemoteDec.prototype.flush=function(){ clearTimeout(this.qT); this.qT=null; if(!this.q.length) return; const a=this.q; this.q=[]; this.w.postMessage({add:a},a.filter((x,i)=>i%2)); };
+// wait until everything sent so far is in, and try a full solve (used after loading a QR bundle)
+RemoteDec.prototype.settle=function(){ this.flush(); const id=++this.seq; return new Promise(res=>{ this.waits.set(id,res); this.w.postMessage({settle:true,id}); }); };
+RemoteDec.prototype.close=function(){ clearTimeout(this.qT); this.w.terminate(); this.waits.forEach(r=>r()); this.waits.clear(); };
+
 // ---------- QR encoder (alphanumeric, V1–40, EC L/M) ----------
 // Replaces qrcode-generator: per (version, EC) everything that doesn't depend on the data (function
 // patterns, placement order, masks) is built once; a symbol is then ~1 ms at V40 instead of ~27 ms,
@@ -886,9 +930,9 @@ document.addEventListener('paste',e=>{
 // calibration: incompressible random bytes, so the phone's numbers reflect the real optical throughput
 $('calib').onclick=()=>{
   clearBigText(); clearFile();
-  const d=new Uint8Array(1024*1024); for(let o=0;o<d.length;o+=65536) crypto.getRandomValues(d.subarray(o,o+65536));
+  const d=new Uint8Array(5*1024*1024); for(let o=0;o<d.length;o+=65536) crypto.getRandomValues(d.subarray(o,o+65536));
   calib={name:'calibration.bin', data:d};
-  drop.classList.add('has'); $('dropname').textContent='테스트 패턴 (무작위 1 MB)'; $('dropsub').textContent='폰의 포착률·처리량을 보며 모드를 고르세요';
+  drop.classList.add('has'); $('dropname').textContent='테스트 패턴 (무작위 5 MB)'; $('dropsub').textContent='폰의 포착률·처리량을 보며 모드를 고르세요';
   prepare();
 };
 
@@ -1453,14 +1497,13 @@ function onText(text,batch){
   const sid=dv.getUint32(0), len=dv.getUint32(4), K=dv.getUint32(8), B=dv.getUint16(12), seed=dv.getUint32(14);
   if(n!==HDR+B || !K || K!==Math.ceil(len/B)) return false;
   if(batch && batch.sid!==null && batch.sid!==sid){ batch.mixed=true; return false; }
-  if(rx.sid!==sid){ resetRx(); Object.assign(rx,{sid,K,B,len,dec:new LTDecoder(sid,K),t0:Date.now()}); $('chip').classList.add('live'); }
+  if(rx.sid!==sid){ resetRx(); const r0=rx; Object.assign(rx,{sid,K,B,len,dec:new RemoteDec(sid,K,B,()=>{ if(rx===r0 && !rx.done) finish(); }),t0:Date.now()}); $('chip').classList.add('live'); }
   if(rx.K!==K || rx.B!==B || rx.len!==len) return false;
   if(batch) batch.sid=sid;
   if(rx.done || !rx.dec.add(seed,u.subarray(HDR,HDR+B))) return true;
   rx.fromFile=!!batch;
   rx.seedMin=Math.min(rx.seedMin,seed); rx.seedMax=Math.max(rx.seedMax,seed);
   const now=Date.now(); rx.win.push(now); while(rx.win[0]<now-3000) rx.win.shift();
-  if(rx.dec.known===rx.K){ finish(); return true; }
   // screen text and bar: at most 4 refreshes a second (no flash effect) so the phone spends its effort on decoding
   if(!uiQueued){ uiQueued=true; setTimeout(()=>{ uiQueued=false; if(!rx.done) updateRx(); },250); }
   return true;
@@ -1488,7 +1531,7 @@ function updateRx(){
   $('rleft').textContent = rate>0.2 ? (left ? '남은 시간 약 '+fmtSec(Math.ceil(left/rate)) : '거의 다 됐어요') : '';
   $('rstat').textContent=statLine();
 }
-function resetRx(){ rx=newRx(); resultBlob=null; resultText=null; $('done').hidden=true; $('rnote').textContent=''; $('rstat').textContent=''; $('rname').textContent=scanning?SEEK_TEXT():IDLE_TEXT(); $('rsize').textContent=''; $('rgot').textContent='0'; $('rtotal').textContent='0'; $('rbar').style.width='0'; $('rrate').textContent='—'; $('rleft').textContent=''; if(!scanning) $('chip').classList.remove('live'); }
+function resetRx(){ if(rx&&rx.dec&&rx.dec.close) rx.dec.close(); rx=newRx(); resultBlob=null; resultText=null; $('done').hidden=true; $('rnote').textContent=''; $('rstat').textContent=''; $('rname').textContent=scanning?SEEK_TEXT():IDLE_TEXT(); $('rsize').textContent=''; $('rgot').textContent='0'; $('rtotal').textContent='0'; $('rbar').style.width='0'; $('rrate').textContent='—'; $('rleft').textContent=''; if(!scanning) $('chip').classList.remove('live'); }
 $('reset').onclick=()=>{ resetRx(); $('importinfo').textContent=''; };
 
 // Decode the pixels from each PNG in the archive or from individually selected images.
@@ -1558,10 +1601,10 @@ $('qrfiles').onchange=async()=>{
       }catch(e){ errors++; }
       if(complete()) break;
     }
-    if(found && !rx.done && rx.dec.eqs.size>=rx.K-rx.dec.known){
-      // The last image may land inside the live decoder's retry interval.
-      rx.dec.gauss();
-      if(rx.dec.known===rx.K) finish();
+    if(found && !rx.done && rx.dec){
+      // let the decoder take in everything loaded and try a full solve before judging
+      await rx.dec.settle();
+      for(let i=0;i<20 && !rx.done && rx.dec.known===rx.K;i++) await new Promise(r=>setTimeout(r,50));
     }
     if(complete()) info.textContent='';
     else if(found){
@@ -1613,7 +1656,8 @@ async function selfTest(){
     r.texts.forEach(text=>onText(text));
     if(frames%5===0){ info.textContent=`테스트 중… 프레임 ${frames}`; await new Promise(r=>setTimeout(r,0)); }
   }
-  await new Promise(r=>setTimeout(r,50));
+  if(rx.dec&&rx.dec.settle&&!rx.done) await rx.dec.settle();
+  for(let i=0;i<40&&!rx.done;i++) await new Promise(r=>setTimeout(r,50));
   const sec=((Date.now()-t)/1000).toFixed(1), eng=wkReady?'wasm':'js';
   info.textContent = rx.done ? `통과: 프레임 ${frames} (QR ${tx.G}장씩, 20% 버림) · ${eng} · ${sec}초 (일부 실패 ${fail})` : `실패: 복원 ${rx.dec?rx.dec.known:0}/${tx.K} · ${eng} · 디코딩 실패 ${fail}`;
   info.className = rx.done ? 'ok' : 'err';
@@ -1624,7 +1668,7 @@ function mimeOf(name){ const m=/\.([a-z0-9]+)$/i.exec(name||''); return (m&&MIME
 async function finish(){
   rx.done=true; const r=rx;
   updateRx(); $('rbar').style.width='100%';
-  const all=concat(r.dec.blocks).subarray(0,r.len), ml=all[0]<<8|all[1];
+  const all=(r.dec.all||concat(r.dec.blocks)).subarray(0,r.len), ml=all[0]<<8|all[1];
   let meta; try{ meta=JSON.parse(dec.decode(all.subarray(2,2+ml))); }catch(e){ $('rnote').textContent='메타 정보 손상 — 초기화 후 다시 받으세요.'; return; }
   let data=all.subarray(2+ml), parts=null;
   try{
