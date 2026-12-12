@@ -284,9 +284,10 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
         <button type="button" data-ver="30" data-ec="L" data-grid="3x2" data-fps="10" aria-pressed="true"><b>카메라 고속</b><small>V30 · L<br>6장 · 10/초</small></button>
         <button type="button" data-ver="30" data-ec="L" data-grid="4x2" data-fps="12" aria-pressed="false"><b>카메라 최대</b><small>V30 · L<br>8장 · 12/초</small></button>
         <button type="button" data-ver="30" data-ec="L" data-grid="4x2" data-fps="20" aria-pressed="false"><b>쿨러</b><small>V30 · L<br>8장 · 20/초 · 폰 쿨러</small></button>
+        <button type="button" data-ver="25" data-ec="L" data-grid="5x2" data-fps="20" aria-pressed="false"><b>도전</b><small>V25 · L<br>10장 · 20/초 · 폰 쿨러</small></button>
         <button type="button" data-ver="40" data-ec="L" data-grid="5x2" data-fps="10" data-px="1" aria-pressed="false"><b>화면 읽기</b><small>V40 · L<br>10장 · 10/초 · VDI</small></button>
       </div>
-      <p class="hint">항상 <b style="color:var(--ink);font-weight:500">전체화면</b>으로 트세요. <b style="color:var(--ink);font-weight:500">카메라 고속</b>은 폰을 세로로 들어도 됩니다. <b style="color:var(--ink);font-weight:500">카메라 최대</b>는 폰을 가로로 눕혀 거치대에 고정하세요. <b style="color:var(--ink);font-weight:500">쿨러</b>는 카메라 최대와 같은 배치를 초당 20장으로 넘깁니다. 폰에 쿨러를 붙였을 때 쓰고, 받는 폰의 해독기를 4개 이상으로 두세요. 받기 화면의 4K는 꺼 두는 게 빠르고 폰도 덜 뜨거워집니다(QR이 너무 작게 찍힐 때만 켜세요). <b style="color:var(--ink);font-weight:500">화면 읽기</b>는 같은 PC의 VDI 창을 읽을 때 씁니다. 폰의 포착률이 90% 아래로 떨어지면 속도를 내리고, 그래도 낮으면 한 단계 아래 모드로 바꾸세요. 놓친 장을 기다릴 필요 없이 틀어두면 됩니다.</p>
+      <p class="hint">항상 <b style="color:var(--ink);font-weight:500">전체화면</b>으로 트세요. <b style="color:var(--ink);font-weight:500">카메라 고속</b>은 폰을 세로로 들어도 됩니다. <b style="color:var(--ink);font-weight:500">카메라 최대</b>는 폰을 가로로 눕혀 거치대에 고정하세요. <b style="color:var(--ink);font-weight:500">쿨러</b>는 카메라 최대와 같은 배치를 초당 20장으로 넘깁니다. 폰에 쿨러를 붙였을 때 쓰고, 받는 폰의 해독기를 4개 이상으로 두세요. <b style="color:var(--ink);font-weight:500">도전</b>은 조금 작은 QR 10개를 같은 속도로 넘기는 시험 모드입니다. 받기 화면의 4K는 꺼 두는 게 빠르고 폰도 덜 뜨거워집니다(QR이 너무 작게 찍힐 때만 켜세요). <b style="color:var(--ink);font-weight:500">화면 읽기</b>는 같은 PC의 VDI 창을 읽을 때 씁니다. 폰의 포착률이 90% 아래로 떨어지면 속도를 내리고, 그래도 낮으면 한 단계 아래 모드로 바꾸세요. 놓친 장을 기다릴 필요 없이 틀어두면 됩니다.</p>
       <div class="detail" id="detail" hidden>
         <label class="field">QR 버전
           <select id="ver">
@@ -394,6 +395,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
     <div class="foot">
       <button type="button" id="selftest">자가 테스트</button>
       <button type="button" id="hires">4K 끔</button>
+      <button type="button" id="tilebtn">분할 해독 끔</button>
       <span id="testinfo"></span>
       <a href="?mode=send">이 기기에서 보내기</a>
     </div>
@@ -1263,7 +1265,10 @@ const video=$('video'), work=document.createElement('canvas'), wg=work.getContex
 let dbgFrames=0, dbgHits=0, decMs=0, perFrame=0, dbgT=0, mainBusy=false, noBitmap=false, frameNo=0, decTimes=[], lastW=0;
 // ROI: once QRs are found, later frames are cut to the box around them (plus a margin) so the decoder
 // works on fewer pixels; every 8th frame and after 1.2 s without a hit it looks at the whole picture again.
-let roi=null, roiBoxes=[], roiHit=0;
+let roi=null, roiBoxes=[], roiHit=0, cells=[], cellSide=0;
+// Split decode (test switch): once QRs have been read, each QR's spot is known, so a frame is cut into
+// strips of neighbouring QRs and every idle decoder reads one strip at the same time.
+let lastSplit=0, tileOn=localStorage.getItem('qr-tile')==='1';
 // Auto scale: QRs on a 4K picture are bigger than the decoder needs, and decoding time grows with the
 // pixel count. Every 8th frame is read at full size as the yardstick; the other frames are shrunk step
 // by step while they still read as many QRs as the yardstick, and grown back when they start to miss.
@@ -1272,6 +1277,9 @@ const newRx=()=>({sid:null,K:0,B:0,len:0,dec:null,t0:0,done:false,seedMin:Infini
 rx=newRx();
 if(!isSend()) initWorker();
 
+function setTileUI(){ $('tilebtn').textContent='분할 해독 '+(tileOn?'켬':'끔'); }
+setTileUI();
+$('tilebtn').onclick=()=>{ tileOn=!tileOn; localStorage.setItem('qr-tile',tileOn?'1':'0'); setTileUI(); };
 function setHiresUI(){ $('hires').textContent='4K '+(hiRes?'켬':'끔'); }
 setHiresUI();
 $('hires').onclick=()=>{ hiRes=!hiRes; localStorage.setItem('qr-hires',hiRes?'1':'0'); setHiresUI(); if(scanning&&src==='cam'){ stopCam(); $('start').click(); } };
@@ -1305,7 +1313,7 @@ function setButtons(){
 if(canScreen){ $('screen').hidden=false; setButtons(); $('rname').textContent=IDLE_TEXT(); }
 async function begin(kind, s){
   if(importing){ s.getTracks().forEach(track=>track.stop()); return false; }
-  stream=s; src=kind; document.body.dataset.src=kind; roi=null; roiBoxes=[]; frameNo=0; lastFrameAt=0; stutters=[]; adaptChgT=0; probeFrom=0; noProbeUntil=0; adaptK=1; refCnt=0; scCnt=0; scN=0; perFrame=0; decMs=0; decTimes=[];
+  stream=s; src=kind; document.body.dataset.src=kind; roi=null; roiBoxes=[]; cells=[]; frameNo=0; lastFrameAt=0; stutters=[]; adaptChgT=0; probeFrom=0; noProbeUntil=0; adaptK=1; refCnt=0; scCnt=0; scN=0; perFrame=0; decMs=0; decTimes=[];
   video.srcObject=stream; await video.play();
   if(stream!==s) return false;
   scanning=true; lastHit=Date.now(); quietWarned=false; setButtons();
@@ -1400,6 +1408,33 @@ function noteFrameGap(){
   if(lastFrameAt && now-lastFrameAt>100) stutters.push({t:now,ms:now-lastFrameAt});
   lastFrameAt=now;
 }
+function splitDecode(vw,vh,capture){
+  const idle=pool.filter(e=>e.ready&&e.off&&e.pend.size===0);
+  if(idle.length<2) return 'wait';
+  const cs=cells.slice().sort((a,b)=>(a.x0+a.x1)-(b.x0+b.x1));   // left to right: a strip holds one column
+  const per=Math.ceil(cs.length/Math.min(idle.length,cs.length)), m=cellSide*0.2, jobs=[];
+  for(let i=0;i<cs.length;i+=per){
+    const grp=cs.slice(i,i+per), ent=idle[jobs.length];
+    const bx=Math.max(0,Math.floor(Math.min(...grp.map(c=>c.x0))-m)), by=Math.max(0,Math.floor(Math.min(...grp.map(c=>c.y0))-m));
+    const bw=Math.min(vw,Math.ceil(Math.max(...grp.map(c=>c.x1))+m))-bx, bh=Math.min(vh,Math.ceil(Math.max(...grp.map(c=>c.y1))+m))-by;
+    if(bw<8||bh<8) continue;
+    const kk=Math.min(1,3840/Math.max(bw,bh))*adaptK, tw=Math.max(1,Math.round(bw*kk)), th=Math.max(1,Math.round(bh*kk));
+    ent.pend.set(-1,()=>{});
+    jobs.push(createImageBitmap(video,bx,by,bw,bh,kk<1?{resizeWidth:tw,resizeHeight:th,resizeQuality:'medium'}:{})
+      .then(bmp=>{ ent.pend.delete(-1); return wkPost(ent,{bmp,w:tw,h:th},[bmp]); },
+            ()=>{ ent.pend.delete(-1); noBitmap=true; return {texts:[],pos:[],ms:0}; })
+      .then(r=>({r,bx,by,kk})));
+    lastW=tw;
+  }
+  if(!jobs.length) return null;
+  Promise.all(jobs).then(rs=>{
+    if(stream!==capture||!scanning) return;
+    const texts=[], pos=[]; let ms=0;
+    for(const {r,bx,by,kk} of rs){ texts.push(...r.texts); ms=Math.max(ms,r.ms); for(const p of r.pos) pos.push(p.map((v,j)=>(j%2?by:bx)+v/kk)); }
+    onDecoded({texts,pos,ms,split:rs.length},{sx:0,sy:0,k:1,ref:false});
+  });
+  return 'done';
+}
 function nextFrame(){ if(!scanning) return; if(video.requestVideoFrameCallback) video.requestVideoFrameCallback(scan); else requestAnimationFrame(scan); }
 function scan(){
   if(!scanning) return;
@@ -1412,7 +1447,7 @@ function scan(){
     // while receiving, darken the preview (OLED screens spend less power on dark pixels)
     document.body.classList.toggle('dimmed', src==='cam' && !idle && !!rx.sid && !rx.done);
     if(video.readyState>=2 && vw>0 && vh>0 && !busy){
-      if(roi && performance.now()-roiHit>1200){ roi=null; roiBoxes=[]; placeFrame(); }
+      if(roi && performance.now()-roiHit>1200){ roi=null; roiBoxes=[]; cells=[]; placeFrame(); }
       frameNo++;
       const full = !roi || frameNo%8===0;
       let sx=0,sy=0,sw=vw,sh=vh;
@@ -1423,7 +1458,10 @@ function scan(){
       const meta={sx,sy,k,ref}, capture=stream;
       if(!ref) lastW=ow;
       dbgFrames++;
-      if(ent){
+      let tiled=null;
+      if(tileOn && !ref && wkReady && src==='cam' && cells.length>=2 && performance.now()-roiHit<1200 && !noBitmap && window.createImageBitmap) tiled=splitDecode(vw,vh,capture);
+      if(tiled){}
+      else if(ent){
         let job;
         if(ent.off && !noBitmap && window.createImageBitmap){
           // grab the frame as a bitmap and let the worker turn it into pixels: keeps the main thread free
@@ -1463,7 +1501,7 @@ function scan(){
         else if(cap>=0.8&&hs.warn){ hs.warn=0; hint('다시 잘 읽고 있어요.'); }
         if(hs.n%4===0) setWkUI();
       }
-      $('dbg').textContent=`${wkReady?'wasm×'+nw:wkState==='loading'?'js (wasm 로딩)':'js'} · ${lastW}px${adaptK<0.99?' (축소 '+Math.round(adaptK*100)+'%)':''}${roi?' · 영역 고정':''} · ${decMs.toFixed(0)}ms · 해독 ${(decTimes.length/2).toFixed(1)}/초 · 프레임당 QR ${perFrame.toFixed(1)} · 끊김 ${stutters.length}회/10초${stutters.length?' (최대 '+Math.round(Math.max(...stutters.map(x=>x.ms)))+'ms)':''}`;
+      $('dbg').textContent=`${wkReady?'wasm×'+nw:wkState==='loading'?'js (wasm 로딩)':'js'} · ${lastW}px${adaptK<0.99?' (축소 '+Math.round(adaptK*100)+'%)':''}${roi?' · 영역 고정':''}${tileOn?' · 분할 '+(lastSplit?lastSplit+'조각':'대기'):''} · ${decMs.toFixed(0)}ms · 해독 ${(decTimes.length/2).toFixed(1)}/초 · 프레임당 QR ${perFrame.toFixed(1)} · 끊김 ${stutters.length}회/10초${stutters.length?' (최대 '+Math.round(Math.max(...stutters.map(x=>x.ms)))+'ms)':''}`;
       if(src==='screen' && !rx.done){
         const quiet=Date.now()-lastHit>5000;
         if(quiet&&!quietWarned){ quietWarned=true; hint('5초 넘게 QR이 안 보여요. 송신 쪽이 재생 중인지, VDI 창이 최소화되지 않았는지 확인하세요.',true); }
@@ -1494,11 +1532,18 @@ function noteBoxes(pos,meta){
   const next = w*h > vw*vh*0.8 ? null : {x:x0,y:y0,w,h};
   const moved = !roi!==!next || (next && (Math.abs(next.x-roi.x)+Math.abs(next.y-roi.y)+Math.abs(next.w-roi.w)+Math.abs(next.h-roi.h) > 0.04*(vw+vh)));
   roi=next;
+  // one box per QR spot: boxes whose centres are within half a QR of each other are the same spot
+  cellSide=side; const cl=[];
+  for(const b of roiBoxes){ const cx=(b.x0+b.x1)/2, cy=(b.y0+b.y1)/2;
+    const c=cl.find(c=>Math.abs(c.cx-cx)<side*0.5&&Math.abs(c.cy-cy)<side*0.5);
+    if(c){ c.x0=Math.min(c.x0,b.x0); c.y0=Math.min(c.y0,b.y0); c.x1=Math.max(c.x1,b.x1); c.y1=Math.max(c.y1,b.y1); }
+    else cl.push({cx,cy,x0:b.x0,y0:b.y0,x1:b.x1,y1:b.y1}); }
+  cells=cl;
   if(moved) placeFrame();
 }
 function onDecoded(r,meta){
   decMs = decMs ? decMs*0.85+r.ms*0.15 : r.ms;
-  decTimes.push(performance.now());
+  decTimes.push(performance.now()); lastSplit=r.split||0;
   if(meta && src) noteBoxes(r.pos,meta);
   if(meta && src && wkReady){
     const n=r.texts.length;
