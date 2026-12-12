@@ -1113,7 +1113,7 @@ let roi=null, roiBoxes=[], roiHit=0;
 // Auto scale: QRs on a 4K picture are bigger than the decoder needs, and decoding time grows with the
 // pixel count. Every 8th frame is read at full size as the yardstick; the other frames are shrunk step
 // by step while they still read as many QRs as the yardstick, and grown back when they start to miss.
-let adaptK=1, refCnt=0, scCnt=0, scN=0;
+let adaptK=1, refCnt=0, scCnt=0, scN=0, junkSince=0, junkWarned=false;
 const newRx=()=>({sid:null,K:0,B:0,len:0,dec:null,t0:0,done:false,seedMin:Infinity,seedMax:-Infinity,win:[]});
 rx=newRx();
 if(!isSend()) initWorker();
@@ -1316,7 +1316,21 @@ function onDecoded(r,meta){
     }
   }
   if(r.texts.length){ lastHit=Date.now(); dbgHits+=r.texts.length; perFrame = perFrame ? perFrame*0.9+r.texts.length*0.1 : r.texts.length; }
-  r.texts.forEach(text=>onText(text));
+  let okN=0, bad=null; r.texts.forEach(text=>{ if(onText(text)) okN++; else if(bad===null) bad=text; });
+  // QRs are being read but none of them is ours (another tool, or a sender/receiver version mix):
+  // after 3 s say so, with the start of what was read, instead of quietly showing 0 / 0
+  const now=Date.now();
+  if(okN){ junkSince=0; if(junkWarned){ junkWarned=false; } }
+  else if(bad!==null && !rx.done){
+    if(!junkSince) junkSince=now;
+    else if(now-junkSince>3000 && !junkWarned){ junkWarned=true;
+      const head=String(bad).slice(0,6).replace(/[^\x20-\x7E]/g,'?');
+      $('camhint').className='hint err';
+      $('camhint').textContent = /^AQ\d+:/.test(bad)
+        ? `QR은 읽히는데 받아들이지 못하고 있습니다(형식 ${head.split(':')[0]}). 보내는 쪽과 받는 쪽을 같은 최신 주소(sisasa3.github.io/qr-transfer)로 열고 새로고침하세요.`
+        : `이 도구가 보낸 QR이 아닙니다(읽힌 내용 시작: '${head}…'). 화면에 다른 QR이 있지 않은지 확인하세요.`;
+    }
+  }
 }
 
 function onText(text,batch){
