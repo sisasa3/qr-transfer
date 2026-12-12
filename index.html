@@ -263,7 +263,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
       <label class="field" style="display:none"><span class="textlabel">또는 텍스트 <button type="button" class="linkbtn" id="textclear" hidden>지우기</button></span>
         <textarea id="text" placeholder="붙여넣기 (Ctrl+V)" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
       </label>
-      <div class="row2"><button type="button" class="btn ghost small" id="clipread">클립보드에서 가져오기</button><button type="button" class="btn ghost small" id="calib" title="무작위 256 KB를 송출해 폰에서 포착률·처리량을 측정">테스트 패턴</button></div>
+      <div class="row2"><button type="button" class="btn ghost small" id="clipread">클립보드에서 가져오기</button><button type="button" class="btn ghost small" id="calib" title="무작위 1 MB를 송출해 폰에서 포착률·처리량을 측정">테스트 패턴</button></div>
       <span class="hint" id="cliphint"></span>
     </div>
 
@@ -812,9 +812,9 @@ document.addEventListener('paste',e=>{
 // calibration: incompressible random bytes, so the phone's numbers reflect the real optical throughput
 $('calib').onclick=()=>{
   clearBigText(); clearFile();
-  const d=new Uint8Array(256*1024); for(let o=0;o<d.length;o+=65536) crypto.getRandomValues(d.subarray(o,o+65536));
+  const d=new Uint8Array(1024*1024); for(let o=0;o<d.length;o+=65536) crypto.getRandomValues(d.subarray(o,o+65536));
   calib={name:'calibration.bin', data:d};
-  drop.classList.add('has'); $('dropname').textContent='테스트 패턴 (무작위 256 KB)'; $('dropsub').textContent='폰의 포착률·처리량을 보며 모드를 고르세요';
+  drop.classList.add('has'); $('dropname').textContent='테스트 패턴 (무작위 1 MB)'; $('dropsub').textContent='폰의 포착률·처리량을 보며 모드를 고르세요';
   prepare();
 };
 
