@@ -1308,7 +1308,7 @@ $('start').onclick = async ()=>{
     if(!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ hint(camWhy({name:'Insecure'}),true); return; }
     const res=hiRes?{width:{ideal:3840},height:{ideal:2160}}:{width:{ideal:1920},height:{ideal:1080}};
     let s;
-    try{ s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},frameRate:{ideal:24,max:30},...res},audio:false}); }
+    try{ s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},frameRate:{ideal:30},...res},audio:false}); }
     catch(e1){
       // some cameras refuse the size/frame-rate request: try once more with the plainest request
       if(e1&&(e1.name==='OverconstrainedError'||e1.name==='NotReadableError'||e1.name==='AbortError')) s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
