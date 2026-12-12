@@ -917,44 +917,11 @@ function setButtons(){
   $('qrimport').disabled=importing||testing;
 }
 if(canScreen){ $('screen').hidden=false; setButtons(); $('rname').textContent=IDLE_TEXT(); }
-// Camera focus: ask for continuous autofocus where the browser allows it (Chrome on Android does; iPhone
-// Safari focuses on its own and doesn't expose the control). Tapping the picture refocuses on that spot.
-let camInfo='', focusT=null;
-async function camTune(tr){
-  if(!tr) return;
-  let caps={}; try{ caps=tr.getCapabilities?tr.getCapabilities():{}; }catch(e){}
-  const modes=caps.focusMode||[];
-  let focus='초점 자동(기기)';
-  if(modes.includes('continuous')){
-    try{ await tr.applyConstraints({advanced:[{focusMode:'continuous'}]}); focus='연속초점'; }catch(e){ focus='연속초점 실패'; }
-  }else if(modes.length) focus='초점 '+modes.join('/');
-  const st=tr.getSettings?tr.getSettings():{};
-  camInfo=`카메라 ${st.width||video.videoWidth}×${st.height||video.videoHeight} · ${focus}`;
-  if(st.focusMode && focus==='연속초점' && st.focusMode!=='continuous') camInfo+='(미적용)';
-}
-async function tapFocus(ev){
-  if(!scanning||src!=='cam'||!stream) return;
-  const tr=stream.getVideoTracks()[0]; if(!tr||!tr.getCapabilities) return;
-  const modes=(tr.getCapabilities().focusMode)||[]; if(!modes.length) return;
-  const vw=video.videoWidth, vh=video.videoHeight, cam=$('cam'), r=cam.getBoundingClientRect();
-  const sc=Math.min(r.width/vw,r.height/vh), ox=(r.width-vw*sc)/2, oy=(r.height-vh*sc)*0.18;
-  const x=(ev.clientX-r.left-ox)/(vw*sc), y=(ev.clientY-r.top-oy)/(vh*sc);
-  if(x<0||x>1||y<0||y>1) return;
-  try{
-    const once=modes.includes('single-shot')?'single-shot':modes[0];
-    await tr.applyConstraints({advanced:[{pointsOfInterest:[{x,y}],focusMode:once}]});
-    hint('그 지점에 초점을 맞췄어요.');
-    clearTimeout(focusT);
-    if(modes.includes('continuous')) focusT=setTimeout(()=>{ tr.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{}); },1500);
-  }catch(e){}
-}
-$('cam').addEventListener('click',tapFocus);
 async function begin(kind, s){
   if(importing){ s.getTracks().forEach(track=>track.stop()); return false; }
-  stream=s; src=kind; document.body.dataset.src=kind; roi=null; roiBoxes=[]; frameNo=0; perFrame=0; decMs=0; decTimes=[]; camInfo='';
+  stream=s; src=kind; document.body.dataset.src=kind; roi=null; roiBoxes=[]; frameNo=0;
   video.srcObject=stream; await video.play();
   if(stream!==s) return false;
-  if(kind==='cam') await camTune(s.getVideoTracks()[0]);
   scanning=true; lastHit=Date.now(); quietWarned=false; setButtons();
   if(!rx.sid){ $('chip').classList.add('live'); $('rname').textContent=SEEK_TEXT(); }
   placeFrame(); nextFrame();
@@ -1070,7 +1037,7 @@ function scan(){
     if(Date.now()-dbgT>500){ dbgT=Date.now();
       const now=performance.now(); decTimes=decTimes.filter(t=>t>now-2000);
       const nw=readyWorkers().length;
-      $('dbg').textContent=(src==='cam'&&camInfo?camInfo+' · ':'')+`${wkReady?'wasm×'+nw:wkState==='loading'?'js (wasm 로딩)':'js'} · ${lastW}px${roi?' · 영역 고정':''} · ${decMs.toFixed(0)}ms · 해독 ${(decTimes.length/2).toFixed(1)}/초 · 프레임당 QR ${perFrame.toFixed(1)}`;
+      $('dbg').textContent=`${wkReady?'wasm×'+nw:wkState==='loading'?'js (wasm 로딩)':'js'} · ${lastW}px${roi?' · 영역 고정':''} · ${decMs.toFixed(0)}ms · 해독 ${(decTimes.length/2).toFixed(1)}/초 · 프레임당 QR ${perFrame.toFixed(1)}`;
       if(src==='screen' && !rx.done){
         const quiet=Date.now()-lastHit>5000;
         if(quiet&&!quietWarned){ quietWarned=true; hint('5초 넘게 QR이 안 보여요. 송신 쪽이 재생 중인지, VDI 창이 최소화되지 않았는지 확인하세요.',true); }
