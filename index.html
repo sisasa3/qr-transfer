@@ -259,10 +259,10 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
       <div class="drop" id="drop">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7cf5c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>
         <div class="name" id="dropname">파일을 끌어다 놓거나 클릭</div>
-        <div class="sub" id="dropsub">어떤 형식이든 · 수백 KB까지 권장</div>
+        <div class="sub" id="dropsub">여러 개도 됩니다 · 화면에서 Ctrl+V로 붙여넣기도 됩니다</div>
         <input type="file" id="file" multiple aria-label="파일 선택">
       </div>
-      <label class="field"><span class="textlabel">또는 텍스트 <button type="button" class="linkbtn" id="textclear" hidden>지우기</button></span>
+      <label class="field" style="display:none"><span class="textlabel">또는 텍스트 <button type="button" class="linkbtn" id="textclear" hidden>지우기</button></span>
         <textarea id="text" placeholder="붙여넣기 (Ctrl+V)" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
       </label>
       <div class="row2"><button type="button" class="btn ghost small" id="clipread">클립보드에서 가져오기</button><button type="button" class="btn ghost small" id="calib" title="무작위 256 KB를 송출해 폰에서 포착률·처리량을 측정">테스트 패턴</button></div>
@@ -683,7 +683,7 @@ function showFiles(fs){ invalidateExport(); calib=null; drop.classList.add('has'
 $('file').onchange=()=>{ const fs=[...$('file').files]; if(fs.length){ clearBigText(); showFiles(fs); } };
 ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over');}));
 ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over');}));
-drop.addEventListener('drop',e=>{ const fs=[...e.dataTransfer.files].filter(x=>x.size||x.type), f=fs[0]; if(!f){ const t=e.dataTransfer.getData('text/plain'); if(t){ if(t.length>BIG_TEXT) setBigText(t); else { clearBigText(); $('text').value=t; } } return; } const dt=new DataTransfer(); fs.forEach(x=>dt.items.add(x)); $('file').files=dt.files; showFiles(fs); clearBigText(); });
+drop.addEventListener('drop',e=>{ const fs=[...e.dataTransfer.files].filter(x=>x.size||x.type), f=fs[0]; if(!f){ const t=e.dataTransfer.getData('text/plain'); if(t) useClipText(t); return; } const dt=new DataTransfer(); fs.forEach(x=>dt.items.add(x)); $('file').files=dt.files; showFiles(fs); clearBigText(); });
 function clearFile(){ calib=null; if($('file').files.length||drop.classList.contains('has')){ $('file').value=''; drop.classList.remove('has'); $('dropname').textContent='파일을 끌어다 놓거나 클릭'; $('dropsub').textContent='텍스트가 우선 전송됩니다'; } }
 $('text').oninput=()=>{ invalidateExport(); if($('text').value.trim()) clearFile(); };
 
@@ -721,9 +721,13 @@ function imgFromHtml(html){
 // Some PCs (security software, remote desktop) hand over the picture's format with no data in it:
 // then say so plainly instead of sending an empty file.
 const EMPTY_PIC='클립보드에 그림 형식만 있고 내용이 비어 있습니다(0 B). 이 PC의 보안 프로그램이나 원격 환경이 그림 복사를 막는 경우입니다. 캡처도구에서 Ctrl+S로 파일 저장한 뒤 그 파일을 끌어다 놓으세요.';
+// text from the clipboard (or dropped text) is kept in memory and shown in the drop box like a file
 function useClipText(t){
-  if(t.length>BIG_TEXT) setBigText(t); else { clearBigText(); $('text').value=t; clearFile(); }
-  const h=$('cliphint'); h.className='hint'; h.textContent='가져왔습니다 · '+fmtBytes(enc.encode(t).length);
+  setBigText(t);
+  const bytes=enc.encode(t).length, lines=(t.match(/\n/g)||[]).length+1;
+  drop.classList.add('has'); $('dropname').textContent='클립보드 텍스트';
+  $('dropsub').textContent=`${fmtBytes(bytes)} · ${lines.toLocaleString()}줄 · 바꾸려면 다시 붙여넣기`;
+  const h=$('cliphint'); h.className='hint'; h.textContent='가져왔습니다 · '+fmtBytes(bytes)+' · '+t.slice(0,60).replace(/\s+/g,' ')+(t.length>60?' …':'');
 }
 async function readClipPicture(){   // → Blob | 'empty' | null
   if(!navigator.clipboard||!navigator.clipboard.read) return null;
@@ -747,8 +751,7 @@ $('clipread').onclick=async()=>{
     if(pic instanceof Blob){ useClipImage(pic); return; }
     const t='';
     if(!t){ h.className=pic==='empty'?'hint err':'hint'; h.textContent=pic==='empty'?EMPTY_PIC:'클립보드에 텍스트나 그림이 없습니다.'; return; }
-    if(t.length>BIG_TEXT) setBigText(t); else { clearBigText(); $('text').value=t; clearFile(); }
-    h.textContent='가져왔습니다 · '+fmtBytes(enc.encode(t).length);
+    useClipText(t);
   }catch(e){ h.className='hint err'; h.textContent='클립보드 읽기 실패 ('+(e.message||e)+') — 화면을 한 번 클릭하고 Ctrl+V로 붙여넣으세요.'; }
 };
 // Ctrl+V anywhere on the send screen: a pasted picture is taken as a file (text keeps going to the text box)
