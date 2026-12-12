@@ -243,7 +243,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
 <header class="top">
   <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>QR 전송</div>
   <div class="right">
-    <p class="hint">폰에서 같은 주소를 열면 받기 화면이 뜹니다 · <a href="?mode=recv">이 기기에서 받기</a></p>
+    <p class="hint">폰에서 같은 주소를 열면 받기 화면이 뜹니다 · <a href="?mode=recv" id="gorecv">이 기기에서 받기</a></p>
     <button class="btn ghost" id="fs" disabled>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
       전체화면
@@ -1193,6 +1193,16 @@ $('screen').onclick = async ()=>{
   try{ if(!await begin('screen',s)) return; }catch(e){ stopCam(); hint('화면 영상을 열 수 없습니다: '+(e.message||e),true); return; }
   hint('송신 쪽에서 재생을 누르세요. 받는 동안 VDI 창을 최소화하지 마세요(다른 창으로 가려도 대부분 계속 읽힙니다).');
 };
+// PC header "이 기기에서 받기": switch to the receive screen in place and open the screen picker in the
+// same click (the browser only allows the picker right after a click, so no page reload in between)
+$('gorecv').addEventListener('click',e=>{
+  if(!canScreen) return;   // no screen capture here: plain link to the receive page
+  e.preventDefault();
+  stopPlay();
+  document.body.dataset.role='recv';
+  try{ history.replaceState(null,'','?mode=recv'); }catch(_){}
+  $('screen').click();
+});
 function stopCam(){
   scanning=false; if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
   src=null; delete document.body.dataset.src; video.srcObject=null; setButtons();
