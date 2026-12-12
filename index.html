@@ -231,7 +231,7 @@ body:not([data-src=cam]) #recv .frame{display:none}
 #multi .f span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
 #multi .f small{color:var(--mute);font-family:var(--mono);font-size:11px}
 pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);border:1px solid var(--border);border-radius:10px;padding:10px;max-height:160px;overflow:auto;font-size:12px;margin:0;font-family:var(--mono)}
-.sheet .foot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px 10px;font-size:12px;color:var(--dim)}
+.sheet .foot{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--dim)}
 .sheet .foot a{color:var(--dim)}
 .sheet .foot button{border:0;background:none;color:var(--dim);padding:0;font-size:12px;text-decoration:underline}
 @media (min-width:700px){ #recv{max-width:480px;margin:0 auto;min-height:100dvh;border-left:1px solid var(--line);border-right:1px solid var(--line)} }
@@ -381,7 +381,6 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
     <div class="foot">
       <button type="button" id="selftest">자가 테스트</button>
       <button type="button" id="hires">4K 끔</button>
-      <button type="button" id="shortexp">노출 짧게 끔</button>
       <span id="testinfo"></span>
       <a href="?mode=send">이 기기에서 보내기</a>
     </div>
@@ -1143,39 +1142,6 @@ if(!isSend()) initWorker();
 
 function setHiresUI(){ $('hires').textContent='4K '+(hiRes?'켬':'끔'); }
 setHiresUI();
-// "노출 짧게": ask the camera for a short exposure so a shot doesn't straddle two QR frames.
-// Manual 1/500 s (exposureTime counts 100-microsecond steps) at low ISO where the phone allows it — a lit
-// screen is bright enough for that — otherwise exposure compensation -2. Chrome on Android exposes these
-// on many phones; iPhone Safari doesn't, and the line under the counter says which one took effect.
-let shortExp=localStorage.getItem('qr-shortexp')==='1', expInfo='';
-function setExpUI(){ $('shortexp').textContent='노출 짧게 '+(shortExp?'켬':'끔'); }
-async function applyExposure(){
-  expInfo='';
-  if(!stream||src!=='cam') return;
-  const tr=stream.getVideoTracks()[0];
-  let caps={}; try{ caps=tr&&tr.getCapabilities?tr.getCapabilities():{}; }catch(e){}
-  const modes=caps.exposureMode||[];
-  try{
-    if(!shortExp){
-      if(modes.includes('continuous')) await tr.applyConstraints({advanced:[{exposureMode:'continuous'}]});
-      if(caps.exposureCompensation) await tr.applyConstraints({advanced:[{exposureCompensation:0}]});
-      return;
-    }
-    if(modes.includes('manual') && caps.exposureTime){
-      const t=Math.max(caps.exposureTime.min, Math.min(caps.exposureTime.max, 20));
-      const adv={exposureMode:'manual', exposureTime:t};
-      if(caps.iso) adv.iso=Math.max(caps.iso.min, Math.min(caps.iso.max, 100));
-      await tr.applyConstraints({advanced:[adv]});
-      expInfo=`노출 1/${Math.round(10000/t)}초`+(adv.iso?` · ISO ${adv.iso}`:'');
-    }else if(caps.exposureCompensation){
-      const v=Math.max(caps.exposureCompensation.min, -2);
-      await tr.applyConstraints({advanced:[{exposureCompensation:v}]});
-      expInfo=`노출 보정 ${v}`;
-    }else expInfo='이 폰은 노출 조절 불가';
-  }catch(e){ expInfo='노출 설정 실패'; }
-}
-$('shortexp').onclick=()=>{ shortExp=!shortExp; localStorage.setItem('qr-shortexp',shortExp?'1':'0'); setExpUI(); applyExposure(); };
-setExpUI();
 $('hires').onclick=()=>{ hiRes=!hiRes; localStorage.setItem('qr-hires',hiRes?'1':'0'); setHiresUI(); if(scanning&&src==='cam'){ stopCam(); $('start').click(); } };
 
 const canScreen=!!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia)&&!matchMedia('(pointer:coarse)').matches;
@@ -1197,7 +1163,6 @@ async function begin(kind, s){
   stream=s; src=kind; document.body.dataset.src=kind; roi=null; roiBoxes=[]; frameNo=0; adaptK=1; refCnt=0; scCnt=0; scN=0; perFrame=0; decMs=0; decTimes=[];
   video.srcObject=stream; await video.play();
   if(stream!==s) return false;
-  if(kind==='cam') await applyExposure(); else expInfo='';
   scanning=true; lastHit=Date.now(); quietWarned=false; setButtons();
   if(!rx.sid){ $('chip').classList.add('live'); $('rname').textContent=SEEK_TEXT(); }
   placeFrame(); nextFrame();
@@ -1324,7 +1289,7 @@ function scan(){
     if(Date.now()-dbgT>500){ dbgT=Date.now();
       const now=performance.now(); decTimes=decTimes.filter(t=>t>now-2000);
       const nw=readyWorkers().length;
-      $('dbg').textContent=(src==='cam'&&expInfo?expInfo+' · ':'')+`${wkReady?'wasm×'+nw:wkState==='loading'?'js (wasm 로딩)':'js'} · ${lastW}px${adaptK<0.99?' (축소 '+Math.round(adaptK*100)+'%)':''}${roi?' · 영역 고정':''} · ${decMs.toFixed(0)}ms · 해독 ${(decTimes.length/2).toFixed(1)}/초 · 프레임당 QR ${perFrame.toFixed(1)}`;
+      $('dbg').textContent=`${wkReady?'wasm×'+nw:wkState==='loading'?'js (wasm 로딩)':'js'} · ${lastW}px${adaptK<0.99?' (축소 '+Math.round(adaptK*100)+'%)':''}${roi?' · 영역 고정':''} · ${decMs.toFixed(0)}ms · 해독 ${(decTimes.length/2).toFixed(1)}/초 · 프레임당 QR ${perFrame.toFixed(1)}`;
       if(src==='screen' && !rx.done){
         const quiet=Date.now()-lastHit>5000;
         if(quiet&&!quietWarned){ quietWarned=true; hint('5초 넘게 QR이 안 보여요. 송신 쪽이 재생 중인지, VDI 창이 최소화되지 않았는지 확인하세요.',true); }
