@@ -272,10 +272,10 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
       <div class="presets" id="presets">
         <button type="button" data-ver="20" data-ec="M" data-grid="1x1" data-fps="8" aria-pressed="false"><b>안정</b><small>V20 · M<br>1장 · 8/초</small></button>
         <button type="button" data-ver="30" data-ec="L" data-grid="3x2" data-fps="10" aria-pressed="true"><b>카메라 고속</b><small>V30 · L<br>6장 · 10/초</small></button>
-        <button type="button" data-ver="30" data-ec="L" data-grid="4x2" data-fps="12" aria-pressed="false"><b>카메라 최대</b><small>V30 · L<br>8장 · 12/초 · 4K</small></button>
+        <button type="button" data-ver="30" data-ec="L" data-grid="4x2" data-fps="12" aria-pressed="false"><b>카메라 최대</b><small>V30 · L<br>8장 · 12/초</small></button>
         <button type="button" data-ver="40" data-ec="L" data-grid="5x2" data-fps="10" data-px="1" aria-pressed="false"><b>화면 읽기</b><small>V40 · L<br>10장 · 10/초 · VDI</small></button>
       </div>
-      <p class="hint">항상 <b style="color:var(--ink);font-weight:500">전체화면</b>으로 트세요. <b style="color:var(--ink);font-weight:500">카메라 고속</b>은 폰을 세로로 들어도 됩니다. <b style="color:var(--ink);font-weight:500">카메라 최대</b>는 폰을 가로로 눕혀 거치대에 고정하고 받기 화면의 4K를 켜야 합니다. <b style="color:var(--ink);font-weight:500">화면 읽기</b>는 같은 PC의 VDI 창을 읽을 때 씁니다. 폰의 포착률이 90% 아래로 떨어지면 속도를 내리고, 그래도 낮으면 한 단계 아래 모드로 바꾸세요. 놓친 장을 기다릴 필요 없이 틀어두면 됩니다.</p>
+      <p class="hint">항상 <b style="color:var(--ink);font-weight:500">전체화면</b>으로 트세요. <b style="color:var(--ink);font-weight:500">카메라 고속</b>은 폰을 세로로 들어도 됩니다. <b style="color:var(--ink);font-weight:500">카메라 최대</b>는 폰을 가로로 눕혀 거치대에 고정하세요. 받기 화면의 4K는 꺼 두는 게 빠르고 폰도 덜 뜨거워집니다(QR이 너무 작게 찍힐 때만 켜세요). <b style="color:var(--ink);font-weight:500">화면 읽기</b>는 같은 PC의 VDI 창을 읽을 때 씁니다. 폰의 포착률이 90% 아래로 떨어지면 속도를 내리고, 그래도 낮으면 한 단계 아래 모드로 바꾸세요. 놓친 장을 기다릴 필요 없이 틀어두면 됩니다.</p>
       <div class="detail" id="detail" hidden>
         <label class="field">QR 버전
           <select id="ver">
@@ -297,7 +297,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
           <input type="range" id="fps2" min="1" max="30" value="10">
         </label>
       </div>
-      <p class="hint" id="detailhint" hidden><b>QR 버전</b> — 클수록 한 장에 많이 담지만 촘촘해져 인식률이 떨어짐. <b>오류정정</b> — M은 반사광·흐림에 강하지만 용량이 줄어듦. <b>그리드</b> — 한 화면에 QR 여러 장. 6장 넘는 그리드는 폰을 <b>가로로 눕히고 4K</b>로 받으세요. <b>속도</b> — 초당 화면 수. 폰의 <b>포착률</b>이 90% 아래면 한 단계 내리세요.</p>
+      <p class="hint" id="detailhint" hidden><b>QR 버전</b> — 클수록 한 장에 많이 담지만 촘촘해져 인식률이 떨어짐. <b>오류정정</b> — M은 반사광·흐림에 강하지만 용량이 줄어듦. <b>그리드</b> — 한 화면에 QR 여러 장. 6장 넘는 그리드는 폰을 <b>가로로 눕혀</b> 받으세요. <b>속도</b> — 초당 화면 수. 폰의 <b>포착률</b>이 90% 아래면 한 단계 내리세요.</p>
     </div>
 
     <div class="summary">
@@ -1241,7 +1241,7 @@ async function decodeImage(canvas,img){
 // ---------- RECEIVER ----------
 let stream=null, scanning=false, rx=null, resultBlob=null, resultName='', resultText=null, uiQueued=false;
 let importing=false, testing=false;
-let hiRes=localStorage.getItem('qr-hires')!=='0';   // 4K on unless turned off
+let hiRes=localStorage.getItem('qr-hires')==='1';   // 1080p unless 4K is turned on: 4K capture heats the phone and wasn't faster in tests
 const video=$('video'), work=document.createElement('canvas'), wg=work.getContext('2d',{willReadFrequently:true});
 let dbgFrames=0, dbgHits=0, decMs=0, perFrame=0, dbgT=0, mainBusy=false, noBitmap=false, frameNo=0, decTimes=[], lastW=0;
 // ROI: once QRs are found, later frames are cut to the box around them (plus a margin) so the decoder
