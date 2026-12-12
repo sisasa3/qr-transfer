@@ -991,7 +991,9 @@ function overlayBands(st){
 function fitDraw(f){
   const cv=$('qr'), st=$('stage'), dpr=devicePixelRatio||1, fs=document.body.classList.contains('fs');
   const W=st.clientWidth, H=st.clientHeight, aw=W*(fs?0.97:0.92)*dpr;
-  const fit=hCss=>Math.max(1,Math.floor(Math.min(aw/f.cv.width, hCss*dpr/f.cv.height)));
+  // From 2 screen pixels per QR dot upward the picture is scaled to fill the space (dots become a mix of
+  // e.g. 3 and 4 pixels, which readers handle); below that a whole number keeps 1-pixel dots even.
+  const fit=hCss=>{ const r=Math.min(aw/f.cv.width, hCss*dpr/f.cv.height); return r>=2 ? r : Math.max(1,Math.floor(r)); };
   let s=fit(H*(fs?0.97:0.9));
   const free=()=>(H-f.cv.height*s/dpr)/2;
   st.classList.remove('tight');
@@ -1000,7 +1002,7 @@ function fitDraw(f){
     const band=overlayBands(st);
     if(band>free()) s=fit(H-2*band);
   }
-  modPx=s; const w=f.cv.width*s, h=f.cv.height*s;
+  modPx=Math.floor(s); const w=Math.round(f.cv.width*s), h=Math.round(f.cv.height*s);
   if(cv.width!==w||cv.height!==h){ cv.width=w; cv.height=h; cv.style.width=w/dpr+'px'; cv.style.height=h/dpr+'px'; }
   const g=cv.getContext('2d'); g.imageSmoothingEnabled=false; g.drawImage(f.cv,0,0,w,h);
 }
