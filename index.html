@@ -1019,7 +1019,7 @@ function showFrame(f){
 // 1 device px per module doesn't survive screen capture/VDI compression — say so instead of silently failing
 function updateTag(){
   const now=performance.now(); drawTimes=drawTimes.filter(t=>t>now-2000);
-  const real=drawTimes.length/2, want=+$('fps').value;
+  const real=drawTimes.length/2, want=achFps||+$('fps').value;
   $('tag').textContent=`${MAGIC} · ${tx.name} · V${tx.ver}·${tx.ec} × ${tx.G}`+(playing&&drawTimes.length>4&&real<want*0.85?` · 실제 ${real.toFixed(1)}/초 (PC가 느림)`:'')+(modPx<2?' · 모듈 1px: 화면이 작아요 — 그리드나 QR 버전을 낮추세요':'');
 }
 addEventListener('resize',()=>{ if(shown){ fitDraw(shown); updateTag(); } });
@@ -1033,8 +1033,27 @@ function pump(){
 }
 function tick(){ if(queue.length){ drawTimes.push(performance.now()); showFrame(queue.shift()); } if(!pumpT) pumpT=setTimeout(pump,0); }
 function setPlayUI(on){ $('playlabel').textContent=on?'일시정지':'재생'; $('playicon').innerHTML=on?'<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>':'<path d="M7 4v16l13-8z"/>'; }
-function startPlay(){ if(!tx) return; playing=true; setPlayUI(true); drawTimes=[]; pump(); timer=setInterval(tick,1000/+$('fps').value); }
-function stopPlay(){ playing=false; setPlayUI(false); if(timer){clearInterval(timer);timer=null;} if(pumpT){clearTimeout(pumpT);pumpT=null;} }
+// Frames change on the screen's refresh beats (requestAnimationFrame), a whole number of beats apart, so
+// every frame stays up the same time. A plain timer drifts against the refresh (75 Hz, 144 Hz, 59.94 Hz
+// screens) and leaves some frames up one beat less — those are the ones the phone misses. A frame that
+// came late is never made up for by showing the next one early. The timer below only keeps things moving
+// when the page gets no refresh beats (hidden window).
+let rafId=null, vsync=1000/60, lastRaf=0, nextAt=0, rafDeltas=[], achFps=0;
+function frameLoop(ts){
+  if(!playing) return;
+  if(lastRaf){ const d=ts-lastRaf; if(d>3&&d<60){ rafDeltas.push(d); if(rafDeltas.length>90) rafDeltas.shift(); } }
+  lastRaf=ts;
+  if(rafDeltas.length>=12){ const so=[...rafDeltas].sort((a,b)=>a-b); vsync=so[so.length>>1]; }
+  const beats=Math.max(1,Math.round((1000/+$('fps').value)/vsync)), per=beats*vsync;
+  achFps=1000/per;
+  if(!nextAt) nextAt=ts;
+  if(ts>=nextAt-vsync*0.5){ tick(); nextAt = (ts-nextAt>vsync*0.5) ? ts+per : nextAt+per; }
+  rafId=requestAnimationFrame(frameLoop);
+}
+function startPlay(){ if(!tx) return; playing=true; setPlayUI(true); drawTimes=[]; pump(); nextAt=0; lastRaf=0;
+  rafId=requestAnimationFrame(frameLoop);
+  timer=setInterval(()=>{ if(performance.now()-lastRaf>300) tick(); },1000/+$('fps').value); }
+function stopPlay(){ playing=false; setPlayUI(false); if(rafId){cancelAnimationFrame(rafId);rafId=null;} if(timer){clearInterval(timer);timer=null;} if(pumpT){clearTimeout(pumpT);pumpT=null;} }
 $('play').onclick=()=>playing?stopPlay():startPlay();
 function setFs(on){ document.body.classList.toggle('fs',on); requestAnimationFrame(()=>{ if(shown) fitDraw(shown); }); }
 $('fs').onclick=()=>{ setFs(true); if(!playing) startPlay(); };
