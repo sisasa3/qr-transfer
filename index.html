@@ -1099,7 +1099,10 @@ function fitDraw(f){
     const band=overlayBands(st);
     if(band>free()) s=fit(H-2*band);
   }
-  modPx=Math.floor(s); const w=Math.round(f.cv.width*s), h=Math.round(f.cv.height*s);
+  modPx=Math.floor(s);   // judged at the full size, so the preview's smaller picture doesn't raise the warning
+  // outside fullscreen the picture is only a preview: half size
+  if(!fs){ s*=0.5; if(s<2||pxExact) s=Math.max(1,Math.floor(s)); }
+  const w=Math.round(f.cv.width*s), h=Math.round(f.cv.height*s);
   if(cv.width!==w||cv.height!==h){ cv.width=w; cv.height=h; cv.style.width=w/dpr+'px'; cv.style.height=h/dpr+'px'; }
   const g=cv.getContext('2d'); g.imageSmoothingEnabled=false; g.drawImage(f.cv,0,0,w,h);
 }
