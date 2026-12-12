@@ -159,6 +159,7 @@ input[type=range]{width:100%;accent-color:var(--accent);margin:8px 0}
 .sbar{position:absolute;left:20px;right:20px;bottom:0;height:3px;background:var(--line)}
 .sbar i{display:block;height:100%;background:var(--accent);width:0;transition:width .1s}
 .transport{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#stagbtn[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
 .transport .speed{display:flex;align-items:center;gap:10px;flex:1 1 160px;margin-left:8px}
 .transport .speed label{font-size:12px;color:var(--mute);white-space:nowrap}
 .transport .speed input{margin:0}
@@ -303,7 +304,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
           <select id="grid"><option value="1x1">1장</option><option value="2x1">2장 (2×1)</option><option value="2x2">4장 (2×2)</option><option value="3x2" selected>6장 (3×2)</option><option value="3x3">9장 (3×3)</option><option value="4x2">8장 (4×2)</option><option value="4x3">12장 (4×3)</option><option value="5x2">10장 (5×2)</option><option value="5x3">15장 (5×3)</option><option value="6x3">18장 (6×3)</option><option value="6x4">24장 (6×4)</option></select>
         </label>
         <label class="field">속도 <span class="mono" id="fpsv2">10</span>/초
-          <input type="range" id="fps2" min="1" max="30" value="10">
+          <input type="range" id="fps2" min="1" max="40" value="10">
         </label>
       </div>
       <p class="hint" id="detailhint" hidden><b>버전</b> 클수록 많이 담지만 인식이 어려움 · <b>오류정정</b> M은 반사·흐림에 강하나 용량 감소 · <b>그리드</b> 6장 넘으면 폰 가로 · <b>속도</b> 초당 화면 수</p>
@@ -333,9 +334,10 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
       <button class="btn light" id="play" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" id="playicon"><path d="M7 4v16l13-8z"/></svg><span id="playlabel">전체화면 재생</span> <kbd>Space</kbd></button>
       <div class="speed">
         <label for="fps">속도</label>
-        <input type="range" id="fps" min="1" max="30" value="10">
+        <input type="range" id="fps" min="1" max="40" value="10">
         <span class="mono"><span id="fpsv">10</span>/초</span>
       </div>
+      <button class="btn" id="stagbtn" title="QR을 절반씩 번갈아 바꿉니다. QR 속도는 설정 속도의 절반">엇갈림 끔</button>
     </div>
     <p class="hint" id="exportinfo" role="status"></p>
   </div>
@@ -390,6 +392,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
     <div class="foot">
       <button type="button" id="selftest">자가 테스트</button>
       <button type="button" id="hires">4K 끔</button>
+      <button type="button" id="camfps">카메라 30fps</button>
       <span id="testinfo"></span>
       <a href="?mode=send">이 기기에서 보내기</a>
     </div>
@@ -979,7 +982,7 @@ async function loadSource(){
 
 function settings(){ const [c,r]=$('grid').value.split('x').map(Number); return {ver:+$('ver').value, ec:$('ec').value, c, r}; }
 const needFrames = ()=>Math.ceil(tx.K*1.02/tx.G);
-function updateEta(){ if(tx) $('s-time').textContent='약 '+fmtSec(Math.max(1,Math.ceil(needFrames()/+$('fps').value))); }
+function updateEta(){ if(tx) $('s-time').textContent='약 '+fmtSec(Math.max(1,Math.ceil(needFrames()/(+$('fps').value*(stagOn()?0.5:1))))); }
 
 async function prepare(){
   invalidateExport();
@@ -1032,7 +1035,7 @@ async function prepare(){
   const sid=(crc32u(stream)^Math.imul(B,0x9E3779B1)^(Date.now()&0xFFFF))>>>0;
   stopPlay();
   tx={...st, G:st.c*st.r, sid, K, B, len:stream.length, blocks, name:src.name};
-  queue=[]; drawTimes=[]; seq=0;
+  queue=[]; drawTimes=[]; seq=0; stagPar=0;
   $('s-size').textContent = z!=='raw' ? `${fmtBytes(src.data.length)} → ${fmtBytes(payload.length)}` : fmtBytes(src.data.length);
   $('s-count').textContent = `V${st.ver}·${st.ec} × ${tx.G}`;
   updateEta();
@@ -1059,7 +1062,20 @@ function symbolText(seed, transfer=tx, payload=ltEncode(transfer.blocks,transfer
 function buildFrame(s0){
   const {c,r,ver,ec}=tx, Q=4, GAP=6, qs=[];
   for(let k=0;k<c*r;k++) qs.push(qrEncode(symbolText(s0+k),ver,ec,s0+k));
+  lastQs=qs;
   return {cv:drawQrGrid(qs,c,r,Q,GAP),s0};
+}
+// Staggered change (test switch): each step swaps only half the QRs, in a checkerboard, so whenever the
+// camera catches the screen mid-change at least the other half is standing still and sharp. Each QR stays
+// up two steps, so the QR rate is half the step rate (speed 40 here = speed 20 without it).
+let stagger=localStorage.getItem('qr-stagger')==='1', stagPar=0, lastQs=null;
+const stagOn=()=>stagger&&tx&&tx.G>=2;
+function buildNext(){
+  if(!stagOn()||!lastQs||lastQs.length!==tx.G){ const f=buildFrame(seq); seq+=tx.G; return f; }
+  const {c,r,ver,ec}=tx, qs=lastQs.slice(), s0=seq;
+  for(let k=0;k<qs.length;k++) if((((k%c)+((k/c)|0))&1)===stagPar){ qs[k]=qrEncode(symbolText(seq),ver,ec,seq); seq++; }
+  stagPar^=1; lastQs=qs;
+  return {cv:drawQrGrid(qs,c,r,4,6),s0};
 }
 function drawQrGrid(qs,c,r,Q,GAP){
   const N=qs[0].n, W=c*N+(c-1)*GAP+2*Q, H=r*N+(r-1)*GAP+2*Q;
@@ -1107,7 +1123,7 @@ function fitDraw(f){
 }
 function showFrame(f){
   shown=f; fitDraw(f);
-  const n=f.s0/tx.G+1, need=needFrames();
+  const n=Math.floor(f.s0/tx.G)+1, need=needFrames();
   $('counter').innerHTML=`${n} <small>/ ~${need}</small>`;
   $('sbar').style.width=Math.min(100,100*n/need)+'%';
   updateTag();
@@ -1124,10 +1140,14 @@ addEventListener('resize',()=>{ if(shown){ fitDraw(shown); updateTag(); } });
 function pump(){
   pumpT=null; if(!playing) return;
   const t=performance.now(), ahead=Math.max(6,+$('fps').value);
-  while(queue.length<ahead && performance.now()-t<12){ queue.push(buildFrame(seq)); seq+=tx.G; }
+  while(queue.length<ahead && performance.now()-t<12){ queue.push(buildNext()); }
   if(queue.length<ahead) pumpT=setTimeout(pump,0);
 }
 function tick(){ if(queue.length){ drawTimes.push(performance.now()); showFrame(queue.shift()); } if(!pumpT) pumpT=setTimeout(pump,0); }
+function setStagUI(){ $('stagbtn').textContent='엇갈림 '+(stagger?'켬':'끔'); $('stagbtn').setAttribute('aria-pressed',stagger); }
+setStagUI();
+$('stagbtn').onclick=()=>{ stagger=!stagger; localStorage.setItem('qr-stagger',stagger?'1':'0'); setStagUI(); updateEta();
+  if(tx){ queue=[]; lastQs=null; stagPar=0; } };
 function setPlayUI(on){ $('playlabel').textContent=on?'일시정지':'전체화면 재생'; $('playicon').innerHTML=on?'<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>':'<path d="M7 4v16l13-8z"/>'; }
 // Frames change on the screen's refresh beats (requestAnimationFrame), a whole number of beats apart, so
 // every frame stays up the same time. A plain timer drifts against the refresh (75 Hz, 144 Hz, 59.94 Hz
@@ -1224,7 +1244,7 @@ async function decodeImage(canvas,img){
 let stream=null, scanning=false, rx=null, resultBlob=null, resultName='', resultText=null, uiQueued=false;
 let importing=false, testing=false;
 let wkWant=Math.min(8,Math.max(3,+localStorage.getItem('qr-workers')||8)), avgDec=0;
-let hiRes=localStorage.getItem('qr-hires')==='1';   // 1080p unless 4K is turned on: 4K capture heats the phone and wasn't faster in tests
+let hiRes=localStorage.getItem('qr-hires')==='1', camFps=localStorage.getItem('qr-camfps')==='24'?24:30;   // 1080p unless 4K is turned on: 4K capture heats the phone and wasn't faster in tests
 const video=$('video'), work=document.createElement('canvas'), wg=work.getContext('2d',{willReadFrequently:true});
 let dbgFrames=0, dbgHits=0, decMs=0, perFrame=0, dbgT=0, mainBusy=false, noBitmap=false, frameNo=0, decTimes=[], lastW=0;
 // ROI: once QRs are found, later frames are cut to the box around them (plus a margin) so the decoder
@@ -1237,6 +1257,9 @@ let adaptK=1, refCnt=0, scCnt=0, scN=0, adaptChgT=0, probeFrom=0, noProbeUntil=0
 const newRx=()=>({sid:null,K:0,B:0,len:0,dec:null,t0:0,done:false,seedMin:Infinity,seedMax:-Infinity,win:[]});
 rx=newRx();
 
+function setCamFpsUI(){ $('camfps').textContent='카메라 '+camFps+'fps'; }
+setCamFpsUI();
+$('camfps').onclick=()=>{ camFps=camFps===30?24:30; localStorage.setItem('qr-camfps',String(camFps)); setCamFpsUI(); if(scanning&&src==='cam'){ stopCam(); $('start').click(); } };
 function setHiresUI(){ $('hires').textContent='4K '+(hiRes?'켬':'끔'); }
 setHiresUI();
 $('hires').onclick=()=>{ hiRes=!hiRes; localStorage.setItem('qr-hires',hiRes?'1':'0'); setHiresUI(); if(scanning&&src==='cam'){ stopCam(); $('start').click(); } };
@@ -1304,7 +1327,7 @@ $('start').onclick = async ()=>{
     if(!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ hint(camWhy({name:'Insecure'}),true); return; }
     const res=hiRes?{width:{ideal:3840},height:{ideal:2160}}:{width:{ideal:1920},height:{ideal:1080}};
     let s;
-    try{ s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},frameRate:{ideal:30},...res},audio:false}); }
+    try{ s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},frameRate:{ideal:camFps},...res},audio:false}); }
     catch(e1){
       // some cameras refuse the size/frame-rate request: try once more with the plainest request
       if(e1&&(e1.name==='OverconstrainedError'||e1.name==='NotReadableError'||e1.name==='AbortError')) s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
