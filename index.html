@@ -391,7 +391,10 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
 (function(){
 'use strict';
 const $ = id => document.getElementById(id);
-const MAGIC = 'AQ3';
+// AQ4: same frames as AQ3, but the file description can say LZMA / column layout / pieces.
+// A receiver older than that would save the still-compressed bytes as a broken file, so the version
+// is raised: old receivers just ignore AQ4, and this receiver reads AQ3 and AQ4 and names newer ones.
+const MAGIC = 'AQ4', MAGIC_V = 4;
 
 // ---------- role: PC = send, phone = recv ----------
 {
@@ -1306,9 +1309,15 @@ function onDecoded(r,meta){
 
 function onText(text,batch){
   if(typeof text!=='string') return false;
-  if(text.startsWith('AQ2:') && !batch){ $('camhint').textContent='PC 화면이 구버전(AQ2)입니다 — PC 쪽 페이지를 새로고침하세요.'; $('camhint').className='hint err'; return false; }
-  if(!text.startsWith(MAGIC+':')) return false;
-  const u=b45dec(text.slice(MAGIC.length+1)); if(!u||u.length<HDR+1+TRAIL) return false;
+  const mv=/^AQ(\d+):/.exec(text); if(!mv) return false;
+  const v=+mv[1];
+  if(v<3 || v>MAGIC_V){
+    if(!batch){ $('camhint').className='hint err'; $('camhint').textContent = v<3
+      ? `PC 화면이 구버전(AQ${v})입니다 — PC 쪽 페이지를 새로고침하세요.`
+      : `PC 쪽 도구가 이 화면보다 새 버전(AQ${v})입니다 — 이 페이지를 새로고침하거나 최신 주소(sisasa3.github.io/qr-transfer)로 여세요.`; }
+    return false;
+  }
+  const u=b45dec(text.slice(mv[0].length)); if(!u||u.length<HDR+1+TRAIL) return false;
   const dv=new DataView(u.buffer,u.byteOffset,u.byteLength), n=u.length-TRAIL;
   if(crc32u(u.subarray(0,n))!==dv.getUint32(n)) return false;
   const sid=dv.getUint32(0), len=dv.getUint32(4), K=dv.getUint32(8), B=dv.getUint16(12), seed=dv.getUint32(14);
