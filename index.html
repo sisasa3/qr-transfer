@@ -1366,7 +1366,7 @@ video.addEventListener('loadedmetadata',placeFrame); addEventListener('resize',p
 // Stutter meter: a camera frame that arrives more than 0.1 s after the previous one, or the page's main
 // thread held by one job for more than 50 ms (Chrome reports these as long tasks), counts as a stutter.
 // The line under the counter shows how many in the last 10 s and the longest one.
-let lastFrameAt=0, stutters=[], lastIdleSend=0;
+let lastFrameAt=0, stutters=[];
 try{ new PerformanceObserver(l=>{ for(const e of l.getEntries()) if(scanning) stutters.push({t:performance.now(),ms:e.duration}); }).observe({entryTypes:['longtask']}); }catch(e){}
 function noteFrameGap(){
   const now=performance.now();
@@ -1381,14 +1381,10 @@ function scan(){
     const vw=video.videoWidth, vh=video.videoHeight;
     const ent = wkReady ? idleWorker() : null;
     let busy = wkReady ? !ent : mainBusy;
-    // nothing read for 1.5 s (aiming, sender not playing yet, between files): decode about 3 shots a
-    // second instead of flat out — no speed lost, much less heat while the phone just waits
-    const nowP=performance.now(), idle = Date.now()-lastHit>1500;
-    if(!busy && idle && nowP-lastIdleSend<330) busy=true;
+    const idle = Date.now()-lastHit>1500;
     // while receiving, darken the preview (OLED screens spend less power on dark pixels)
     document.body.classList.toggle('dimmed', src==='cam' && !idle && !!rx.sid && !rx.done);
     if(video.readyState>=2 && vw>0 && vh>0 && !busy){
-      lastIdleSend=nowP;
       if(roi && performance.now()-roiHit>1200){ roi=null; roiBoxes=[]; placeFrame(); }
       frameNo++;
       const full = !roi || frameNo%8===0;
