@@ -380,6 +380,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
     <div class="foot">
       <button type="button" id="selftest">자가 테스트</button>
       <button type="button" id="hires">4K 끔</button>
+      <button type="button" id="lastget" hidden>최근 자료 받기</button>
       <span id="testinfo"></span>
       <a href="?mode=send">이 기기에서 보내기</a>
     </div>
@@ -1715,10 +1716,20 @@ async function finish(){
   $('rrate').textContent = `완료 · ${sec}초`; $('rleft').textContent = ok?`체크섬 일치 (${how})`:'';
   $('rstat').textContent = (r.fromFile ? '' : statLine()+' · ')+`QR ${r.dec.seeds.size}장 / 블록 ${r.K}개`;
   if(navigator.vibrate) navigator.vibrate([40,60,40]);
-  if(ok) autoCopy(data, resultText, resultName);
+  if(ok){ autoCopy(data, resultText, resultName); keepLast(resultName,resultBlob); }
   stopCam();
   $('done').scrollIntoView({behavior:'smooth',block:'nearest'});
 }
+// The last received file (one only) is kept in this browser's own storage (IndexedDB), on this device only,
+// so it can be saved again later from the same page. Each new file replaces it.
+function lastDb(){ return new Promise((ok,no)=>{ const q=indexedDB.open('qr-transfer',1); q.onupgradeneeded=()=>q.result.createObjectStore('kv'); q.onsuccess=()=>ok(q.result); q.onerror=()=>no(q.error); }); }
+async function lastIO(mode,val){ const db=await lastDb(); return new Promise((ok,no)=>{ const t=db.transaction('kv',mode), st=t.objectStore('kv'), q=val===undefined?st.get('last'):st.put(val,'last'); q.onsuccess=()=>ok(q.result); q.onerror=()=>no(q.error); }); }
+function showLast(v){ const b=$('lastget'); if(!v){ b.hidden=true; return; }
+  b.hidden=false; b.textContent='최근 자료 받기'; b.title=`${v.name} · ${fmtBytes(v.blob.size)} · ${new Date(v.at).toLocaleString()}`;
+  b.onclick=()=>downloadBlob(v.blob,v.name); }
+async function keepLast(name,blob){ if(!blob||blob.size>300*1048576) return; const v={name,blob,at:Date.now()};
+  try{ await lastIO('readwrite',v); showLast(v); }catch(e){} }
+if(!isSend()&&window.indexedDB) lastIO('readonly').then(showLast).catch(()=>{});
 // When the received file can live on the clipboard (text, or a PNG picture), put it there right away.
 // Chrome allows this without a tap while the page is in front; where the browser insists on a tap
 // (Safari, or the page lost focus), the next tap anywhere on the page does it.
