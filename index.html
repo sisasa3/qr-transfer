@@ -243,7 +243,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
 <header class="top">
   <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>QR 전송</div>
   <div class="right">
-    <p class="hint">폰에서 같은 주소 열기 · <a href="?mode=recv" id="gorecv">이 기기에서 받기</a></p>
+    <p class="hint">폰에서 같은 주소 열기 · <a href="?mode=recv" id="gorecv">이 기기에서 받기</a><span id="offwrap"> · <a href="#" id="getoffline" title="인터넷 없이 쓰는 HTML 파일로 저장">오프라인 파일 받기</a></span></p>
   </div>
 </header>
 
@@ -1321,6 +1321,18 @@ $('screen').onclick = async ()=>{
   try{ if(!await begin('screen',s)) return; }catch(e){ stopCam(); hint('화면 영상을 열 수 없습니다: '+(e.message||e),true); return; }
   hint('송신 쪽에서 재생하세요. VDI 창은 최소화하지 마세요.');
 };
+// Save this tool as one offline HTML file. The page's own source is fetched again (not the live DOM, which
+// carries the current session's state). Hidden when the page is already a local file.
+if(location.protocol==='file:') $('offwrap').hidden=true;
+$('getoffline').addEventListener('click',async e=>{
+  e.preventDefault(); const a=e.currentTarget, old=a.textContent; a.textContent='받는 중…';
+  try{
+    const r=await fetch(location.pathname,{cache:'no-cache'}); if(!r.ok) throw new Error(r.status);
+    const url=URL.createObjectURL(new Blob([await r.arrayBuffer()],{type:'text/html'}));
+    const d=document.createElement('a'); d.href=url; d.download='qr-transfer-offline.html'; document.body.appendChild(d); d.click(); d.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),10000); a.textContent=old;
+  }catch(err){ a.textContent='받기 실패'; setTimeout(()=>a.textContent=old,3000); }
+});
 // PC header "이 기기에서 받기": switch to the receive screen in place and open the screen picker in the
 // same click (the browser only allows the picker right after a click, so no page reload in between)
 $('gorecv').addEventListener('click',e=>{
