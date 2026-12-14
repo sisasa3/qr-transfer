@@ -127,6 +127,16 @@ header.top{display:flex;align-items:center;justify-content:space-between;padding
 .drop.over,.drop:hover{border-color:var(--accent)}
 .drop.has{border-style:solid}
 .drop svg{color:var(--accent)}
+.parts{display:flex;flex-direction:column;gap:8px}
+.parts .head{display:flex;justify-content:space-between;align-items:center}
+.parts label.auto{font-size:12px;color:var(--mute);display:flex;gap:6px;align-items:center;cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-width:42px;height:32px;padding:0 8px;border:1px solid var(--border);background:var(--panel);border-radius:8px;font-family:var(--mono);font-size:12px;color:var(--mute)}
+.chips button.sent{background:var(--field);color:var(--ink)}
+.chips button.cur{border-color:var(--accent);background:var(--acc-soft);color:var(--accent);font-weight:600}
+.rest{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;background:#e9ecf1;color:var(--ink);z-index:5;font-size:15px}
+.rest b{font-family:var(--mono);font-size:40px;font-weight:500}
+.fs .rest{background:#000;color:#cfd3db}
 .drop input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
 .drop .name{font-weight:600;word-break:break-all}
 .drop .sub{font-size:12px;color:var(--mute)}
@@ -237,6 +247,8 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
 .seg button:disabled{opacity:.35}
 #wkhint{margin:6px 0 0;font-size:12px;line-height:1.5;color:var(--dim)}
 #wkhint b{color:var(--ink);font-weight:500}
+.splitinfo{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;padding:8px 10px;border-radius:10px;background:var(--acc-soft);color:var(--ink)}
+.splitinfo button{border:0;background:none;color:var(--mute);font-size:12px;text-decoration:underline;padding:0;flex:none}
 .sheet .foot{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--dim)}
 .sheet .foot a{color:var(--dim)}
 .sheet .foot button{border:0;background:none;color:var(--dim);padding:0;font-size:12px;text-decoration:underline}
@@ -272,6 +284,12 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
     </div>
 
     <button class="btn primary prepbtn" id="prep" disabled>QR 만들기</button>
+
+    <div class="parts" id="parts" hidden>
+      <div class="head"><span class="eyebrow" id="partshead">큰 파일 · 10MB 조각</span><label class="auto"><input type="checkbox" id="autonext"> 자동 넘김</label></div>
+      <div class="chips" id="partchips"></div>
+      <p class="hint" id="partshint"></p>
+    </div>
 
     <div class="step">
       <div class="head"><span class="eyebrow">2 · 전송 모드</span><a href="#" id="detailtoggle">세부 설정</a></div>
@@ -320,6 +338,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
     <div class="stage" id="stage">
       <div class="empty" id="stageempty">파일을 고르고 QR 만들기</div>
       <canvas id="qr" hidden></canvas>
+        <div class="rest" id="rest" hidden><b id="restsec">30</b><span id="resttxt"></span></div>
       <div class="tag" id="tag"></div>
       <div class="counter" id="counter"></div>
       <div class="sbar"><i id="sbar"></i></div>
@@ -361,6 +380,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
       <div class="bar"><i id="rbar"></i></div>
       <div class="rowline"><span id="rstat"></span><span id="dbg"></span></div>
       <div class="note" id="rnote"></div>
+      <div class="splitinfo" id="splitinfo" hidden><span id="splittxt"></span><button type="button" id="splitdrop">지우기</button></div>
       <p class="hint" id="camhint"></p>
       <p class="hint" id="importinfo" role="status"></p>
       <div id="done" hidden>
@@ -720,7 +740,8 @@ function RemoteDec(sid,K,B,onDone){
   if(!ltWorkerUrl) ltWorkerUrl=URL.createObjectURL(new Blob([ltWorkerCode()],{type:'text/javascript'}));
   this.w=new Worker(ltWorkerUrl);
   this.w.onmessage=e=>{ const d=e.data;
-    if(d.done){ this.known=this.K; this.all=new Uint8Array(d.buf); if(this.onDone) this.onDone(this); }
+    if(d.done){ this.known=this.K; this.all=new Uint8Array(d.buf); if(this.onDone) this.onDone(this);
+      this.waits.forEach(r=>r()); this.waits.clear(); }   // the worker answers nothing after this: release any waiter
     else { this.known=Math.max(this.known,d.known); this.eqs.size=d.eqs; }
     if(d.id && this.waits.has(d.id)){ this.waits.get(d.id)(); this.waits.delete(d.id); } };
   this.w.postMessage({init:true,sid,K,B});
@@ -734,7 +755,7 @@ RemoteDec.prototype.add=function(seed,data){
 };
 RemoteDec.prototype.flush=function(){ clearTimeout(this.qT); this.qT=null; if(!this.q.length) return; const a=this.q; this.q=[]; this.w.postMessage({add:a},a.filter((x,i)=>i%2)); };
 // wait until everything sent so far is in, and try a full solve (used after loading a QR bundle)
-RemoteDec.prototype.settle=function(){ this.flush(); const id=++this.seq; return new Promise(res=>{ this.waits.set(id,res); this.w.postMessage({settle:true,id}); }); };
+RemoteDec.prototype.settle=function(){ if(this.known===this.K) return Promise.resolve(); this.flush(); const id=++this.seq; return new Promise(res=>{ this.waits.set(id,res); this.w.postMessage({settle:true,id}); }); };
 RemoteDec.prototype.close=function(){ clearTimeout(this.qT); this.w.terminate(); this.waits.forEach(r=>r()); this.waits.clear(); };
 
 // ---------- QR encoder (alphanumeric, V1–40, EC L/M) ----------
@@ -978,11 +999,69 @@ function settings(){ const [c,r]=$('grid').value.split('x').map(Number); return 
 const needFrames = ()=>Math.ceil(tx.K*1.02/tx.G);
 function updateEta(){ if(tx) $('s-time').textContent='약 '+fmtSec(Math.max(1,Math.ceil(needFrames()/+$('fps').value))); }
 
+// ---- big files: sent as 10 MB parts, each a transfer of its own; the phone keeps the parts and joins them ----
+const QP=new URLSearchParams(location.search), SPLIT_SZ=(+QP.get('splitmb')||10)*1048576, SPLIT_MIN=2*SPLIT_SZ, REST_S=QP.has('rest')?+QP.get('rest'):30;   // splitmb/rest: test overrides
+let split=null, resting=null, autoNext=localStorage.getItem('qr-autonext')!=='0';
+function sourceKey(){
+  if(calib) return 'calib';
+  if(bigText!==null) return 'T'+bigText.length+':'+crc32(enc.encode(bigText.slice(0,4096)));
+  const t=$('text').value; if(t.trim()) return 'X'+t.length+':'+crc32(enc.encode(t.slice(0,4096)));
+  return [...$('file').files].map(f=>f.name+'|'+f.size+'|'+f.lastModified).join('/');
+}
+async function makeSplit(src,key){
+  let data=src.data;
+  if(src.files){   // several files: one stored ZIP, then cut
+    const zip=new JSZip(); for(const f of src.files) zip.file(f.name,f.data,f.t?{date:new Date(f.t)}:{});
+    data=await zip.generateAsync({type:'uint8array',compression:'STORE'});
+  }
+  const tid=(crypto.getRandomValues(new Uint32Array(1))[0]).toString(36);
+  return {key,name:src.name,data,size:data.length,n:Math.ceil(data.length/SPLIT_SZ),cur:0,sent:new Set(),tid};
+}
+function partSource(){ const a=split.cur*SPLIT_SZ;
+  return {name:`${split.name}.${String(split.cur+1).padStart(3,'0')}`, data:split.data.subarray(a,a+SPLIT_SZ)}; }
+function renderParts(){
+  $('parts').hidden=!split; if(!split) return;
+  $('partshead').textContent=`큰 파일 · ${fmtBytes(SPLIT_SZ)} 조각 ${split.n}개`;
+  $('autonext').checked=autoNext;
+  const box=$('partchips'); box.innerHTML='';
+  for(let i=0;i<split.n;i++){ const b=document.createElement('button'); b.type='button'; b.textContent=i+1;
+    b.className=(i===split.cur?'cur ':'')+(split.sent.has(i)?'sent':''); b.title=split.sent.has(i)?'보낸 조각':'';
+    b.onclick=()=>choosePart(i); box.append(b); }
+  $('partshint').textContent=autoNext?`조각마다 끝나면 ${REST_S}초 쉬고 다음 조각으로 넘어가요. 폰에 남은 조각은 번호를 눌러 다시 보내세요.`:'번호를 눌러 보낼 조각을 고르세요.';
+}
+$('autonext').onchange=e=>{ autoNext=e.target.checked; localStorage.setItem('qr-autonext',autoNext?'1':'0'); renderParts(); };
+async function choosePart(i){ if(!split) return; cancelRest(); const was=playing; stopPlay(); split.cur=i; renderParts();
+  const ok=await runPrep(); if(ok&&was) startPlay(); }
+// a part counts as sent after 1.5x the screens it needs (the phone usually finishes by ~1.2x)
+function partPlayed(){
+  split.sent.add(split.cur); stopPlay();
+  if(split.cur+1>=split.n){ setFs(false); renderParts(); $('prepinfo').className='hint'; $('prepinfo').textContent='모든 조각을 보냈어요. 폰에 남은 조각이 있으면 그 번호를 눌러 다시 보내세요.'; return; }
+  startRest(split.cur+1);
+}
+function startRest(next){
+  const until=Date.now()+REST_S*1000; split.cur=next; renderParts();
+  const ready=runPrep();   // the next part is made during the break, hidden under the cover
+  $('rest').hidden=false; $('resttxt').textContent=`휴식 · 다음 조각 ${next+1}/${split.n}`;
+  const step=async()=>{ const left=Math.ceil((until-Date.now())/1000); $('restsec').textContent=Math.max(0,left);
+    if(left>0){ resting.t=setTimeout(step,250); return; }
+    const ok=await ready; if(!resting) return; cancelRest(); if(ok) startPlay(); };
+  resting={t:null}; step();
+}
+function cancelRest(){ if(!resting) return; clearTimeout(resting.t); resting=null; $('rest').hidden=true; }
+
 async function prepare(){
   invalidateExport();
   const version=sourceVersion;
-  const src = await loadSource();
+  const key=sourceKey();
+  let src = split&&split.key===key ? partSource() : await loadSource();
   if(version!==sourceVersion) return false;
+  if(src && !(split&&split.key===key)){
+    const tot=src.files?src.files.reduce((a,f)=>a+f.data.length,0):src.data.length;
+    if(tot>SPLIT_MIN){ $('prepinfo').className='hint'; $('prepinfo').textContent='큰 파일 나누는 중…';
+      split=await makeSplit(src,key); if(version!==sourceVersion) return false; src=partSource(); }
+    else split=null;
+  }
+  renderParts();
   if(!src){ $('prepinfo').textContent='파일 또는 텍스트를 넣어주세요.'; $('prepinfo').className='hint err'; return false; }
   if(!src.files && src.data && !src.data.length){ $('prepinfo').textContent='보낼 내용이 비어 있습니다(0 B).'; $('prepinfo').className='hint err'; return false; }
   const info=t=>{ $('prepinfo').className='hint'; $('prepinfo').textContent=t; };
@@ -1016,6 +1095,7 @@ async function prepare(){
   const meta={name:src.name, size:orig.length, z, gz:z==='gz', crc:crc32(orig),
     files:files.map((f,i)=>({n:f.name,s:f.data.length,l:packed[i].b.length,c:packed[i].c,t:f.t||0}))};
   if(src.multi) meta.multi=src.multi;
+  if(split) meta.sp={t:split.tid,i:split.cur,n:split.n,nm:split.name,sz:split.size};
   const sha=await sha256(orig); if(sha) meta.sha=sha;
   if(version!==sourceVersion) return false;
   const nCol=packed.filter(x=>x.c).length, ratio=payload.length/orig.length;
@@ -1033,7 +1113,7 @@ async function prepare(){
   $('s-size').textContent = z!=='raw' ? `${fmtBytes(src.data.length)} → ${fmtBytes(payload.length)}` : fmtBytes(src.data.length);
   $('s-count').textContent = `V${st.ver}·${st.ec} × ${tx.G}`;
   updateEta();
-  $('prepinfo').textContent = `${src.name} · ${src.how} · 블록 ${K}개 × ${B} B`;
+  $('prepinfo').textContent = `${split?`조각 ${split.cur+1}/${split.n} · `:''}${src.name} · ${src.how} · 블록 ${K}개 × ${B} B`;
   $('stageempty').hidden=true; $('qr').hidden=false;
   $('play').disabled=false;
   try{ showFrame(buildFrame(0)); seq=tx.G; }
@@ -1108,6 +1188,7 @@ function showFrame(f){
   $('counter').innerHTML=`${n} <small>/ ~${need}</small>`;
   $('sbar').style.width=Math.min(100,100*n/need)+'%';
   updateTag();
+  if(split && autoNext && playing && !resting && n>=Math.ceil(need*1.5)) partPlayed();
 }
 // 1 device px per module doesn't survive screen capture/VDI compression — say so instead of silently failing
 function updateTag(){
@@ -1148,7 +1229,7 @@ function startPlay(){ if(!tx) return; playing=true; setPlayUI(true); drawTimes=[
   timer=setInterval(()=>{ if(performance.now()-lastRaf>300) tick(); },1000/+$('fps').value); }
 function stopPlay(){ playing=false; setPlayUI(false); if(rafId){cancelAnimationFrame(rafId);rafId=null;} if(timer){clearInterval(timer);timer=null;} if(pumpT){clearTimeout(pumpT);pumpT=null;} }
 // one button (and Space): start = fullscreen + play; while playing = stop + leave fullscreen
-function togglePlay(){ if(playing){ stopPlay(); setFs(false); } else { setFs(true); startPlay(); } }
+function togglePlay(){ if(resting){ cancelRest(); setFs(false); return; } if(playing){ stopPlay(); setFs(false); } else { setFs(true); startPlay(); } }
 $('play').onclick=togglePlay;
 function setFs(on){ document.body.classList.toggle('fs',on); requestAnimationFrame(()=>{ if(shown) fitDraw(shown); }); }
 $('fsclose').onclick=()=>setFs(false);
@@ -1373,6 +1454,8 @@ function scan(){
   if(!scanning) return;
   noteFrameGap();
   try{
+    if(Date.now()<rxRestUntil){ $('camhint').className='hint'; $('camhint').textContent=`휴식 ${Math.ceil((rxRestUntil-Date.now())/1000)}초 · 폰을 그대로 두세요.`; nextFrame(); return; }
+    if(rxRestUntil){ rxRestUntil=0; $('camhint').textContent='다음 조각을 기다리는 중…'; }
     const vw=video.videoWidth, vh=video.videoHeight;
     const ent = wkReady ? idleWorker() : null;
     let busy = wkReady ? !ent : mainBusy;
@@ -1705,6 +1788,11 @@ async function finish(){
   let ok=crc32(data)===meta.crc, how='CRC32';
   if(ok&&meta.sha){ const h=await sha256(data); if(h){ ok=h===meta.sha; how='SHA-256'; } }
   if(rx!==r) return; // reset while hashing
+  if(meta.sp){   // one part of a big file: keep it and wait for the next
+    if(ok) await gotPart(meta.sp,new Blob([data]));
+    else { resetRx(); $('rnote').textContent=`조각 ${meta.sp.i+1} 체크섬 불일치 — 이 조각을 다시 받으세요.`; }
+    return;
+  }
   resultName=meta.name||'received.bin';
   resultBlob=new Blob([data],{type:mimeOf(resultName)});
   resultText=null; let encName='';
@@ -1736,6 +1824,52 @@ function showLast(v){ const b=$('lastget'); if(!v){ b.hidden=true; return; }
 async function keepLast(name,blob){ if(!blob||blob.size>300*1048576) return; const v={name,blob,at:Date.now()};
   try{ await lastIO('readwrite',v); showLast(v); }catch(e){} }
 if(!isSend()&&window.indexedDB) lastIO('readonly').then(showLast).catch(()=>{});
+// ---- big-file parts, kept in this browser (IndexedDB) until all are in ----
+let rxRestUntil=0;
+async function kv(op,key,val){ const db=await lastDb(); return new Promise((ok,no)=>{ const t=db.transaction('kv',op==='get'?'readonly':'readwrite'), st=t.objectStore('kv');
+  const q=op==='get'?st.get(key):op==='put'?st.put(val,key):st.delete(key); q.onsuccess=()=>ok(q.result); q.onerror=()=>no(q.error); }); }
+function showSplit(rec){
+  if(!rec){ $('splitinfo').hidden=true; return; }
+  const miss=[]; for(let i=0;i<rec.n;i++) if(!rec.got.includes(i)) miss.push(i+1);
+  $('splittxt').textContent=`큰 파일 ${rec.nm} · 조각 ${rec.got.length}/${rec.n}`+(miss.length?` · 남은 ${miss.length>12?miss.slice(0,12).join(', ')+' …':miss.join(', ')}`:'');
+  $('splitinfo').hidden=false; $('splitdrop').onclick=async()=>{ await dropSplit(rec.t); };
+}
+async function dropSplit(t){ try{ const rec=await kv('get','sp:'+t); if(rec) for(let i=0;i<rec.n;i++) await kv('del','sp:'+t+':'+i);
+  await kv('del','sp:'+t); if(await kv('get','spcur')===t) await kv('del','spcur'); }catch(e){} $('splitinfo').hidden=true; }
+async function gotPart(sp,blob){
+  let rec;
+  try{
+    const cur=await kv('get','spcur'); if(cur && cur!==sp.t) await dropSplit(cur);   // a different big file: the old unfinished one goes
+    rec=await kv('get','sp:'+sp.t)||{t:sp.t,nm:sp.nm,sz:sp.sz,n:sp.n,got:[]};
+    if(!rec.got.includes(sp.i)){ await kv('put','sp:'+sp.t+':'+sp.i,blob); rec.got.push(sp.i); rec.got.sort((a,b)=>a-b); await kv('put','sp:'+sp.t,rec); }
+    await kv('put','spcur',sp.t);
+  }catch(e){ $('rnote').textContent='조각을 보관하지 못했어요(기기 저장 공간 부족?). 공간을 비우고 다시 받으세요.'; resetRx(); return; }
+  showSplit(rec);
+  if(rec.got.length>=rec.n){ await joinParts(rec); return; }
+  rxRestUntil=Date.now()+20000;   // the PC rests 30 s after each part: the phone stops reading meanwhile
+  $('rnote').textContent=`조각 ${sp.i+1}/${sp.n} 받음 · 쉬었다가 다음 조각을 받아요.`;
+  if(navigator.vibrate) navigator.vibrate(40);
+}
+async function joinParts(rec){
+  const parts=[]; for(let i=0;i<rec.n;i++){ const b=await kv('get','sp:'+rec.t+':'+i).catch(()=>null); if(!b){ $('rnote').textContent=`조각 ${i+1}이 없어요. 그 조각을 다시 받으세요.`; return; } parts.push(b); }
+  const whole=new Blob(parts,{type:mimeOf(rec.nm)});
+  if(whole.size!==rec.sz){ $('rnote').textContent='합친 크기가 맞지 않아요. 지우기 후 다시 받으세요.'; return; }
+  resultName=rec.nm; resultBlob=whole; resultText=null;
+  $('rname').textContent=rec.nm; $('rsize').textContent=fmtBytes(rec.sz);
+  $('preview').textContent=`(조각 ${rec.n}개를 합친 파일, ${fmtBytes(rec.sz)})`;
+  $('copy').textContent='텍스트 복사'; $('copy').disabled=true;
+  $('multi').hidden=true; $('multi').innerHTML=''; $('save').textContent='파일 저장';
+  $('done').hidden=false; $('rnote').textContent=''; $('rbar').style.width='100%';
+  $('rrate').textContent=`완료 · 조각 ${rec.n}개`; $('rleft').textContent='조각마다 체크섬 일치';
+  if(navigator.vibrate) navigator.vibrate([40,60,40]);
+  stopCam();
+  rec.done=true; kv('put','sp:'+rec.t,rec).catch(()=>{});   // the parts are cleared on the next visit (the joined file still reads from them now)
+  $('splittxt').textContent=`큰 파일 ${rec.nm} · 조각 ${rec.n}개 모두 받아 합쳤어요.`;
+  keepLast(rec.nm,whole);
+  $('done').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+if(!isSend()&&window.indexedDB) (async()=>{ const t=await kv('get','spcur'); if(!t) return; const rec=await kv('get','sp:'+t);
+  if(!rec){ await kv('del','spcur'); return; } if(rec.done){ await dropSplit(t); return; } showSplit(rec); })().catch(()=>{});
 // When the received file can live on the clipboard (text, or a PNG picture), put it there right away.
 // Chrome allows this without a tap while the page is in front; where the browser insists on a tap
 // (Safari, or the page lost focus), the next tap anywhere on the page does it.
