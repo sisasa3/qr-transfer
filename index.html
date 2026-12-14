@@ -137,9 +137,7 @@ header.top{display:flex;align-items:center;justify-content:space-between;padding
 .prange{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
 .prange input{width:58px;font-family:var(--mono);font-size:12px;padding:5px 6px;border:1px solid var(--border);border-radius:7px;background:var(--panel);color:var(--ink)}
 .chips button.cur{border-color:var(--accent);background:var(--acc-soft);color:var(--accent);font-weight:600}
-.rest{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;background:#e9ecf1;color:var(--ink);z-index:5;font-size:15px}
-.rest b{font-family:var(--mono);font-size:40px;font-weight:500}
-.fs .rest{background:#000;color:#cfd3db}
+
 .drop input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
 .drop .name{font-weight:600;word-break:break-all}
 .drop .sub{font-size:12px;color:var(--mute)}
@@ -290,7 +288,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
     <button class="btn primary prepbtn" id="prep" disabled>QR 만들기</button>
 
     <div class="parts" id="parts" hidden>
-      <div class="head"><span class="eyebrow" id="partshead">큰 파일 · 10MB 조각</span><label class="auto"><input type="checkbox" id="autonext"> 자동 넘김</label></div>
+      <div class="head"><span class="eyebrow" id="partshead">큰 파일 · 10MB 조각</span></div>
       <div class="chips" id="partchips"></div>
       <div class="prange">이 창이 보낼 조각 <input type="number" id="pfrom" min="1" value="1"> ~ <input type="number" id="pto" min="1" value="1"></div>
       <p class="hint" id="partshint"></p>
@@ -343,11 +341,10 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
     <div class="stage" id="stage">
       <div class="empty" id="stageempty">파일을 고르고 QR 만들기</div>
       <canvas id="qr" hidden></canvas>
-        <div class="rest" id="rest" hidden><b id="restsec">30</b><span id="resttxt"></span></div>
       <div class="tag" id="tag"></div>
       <div class="counter" id="counter"></div>
       <div class="sbar"><i id="sbar"></i></div>
-      <span class="fshint">Space 정지·닫기</span>
+      <span class="fshint" id="fshint">Space 정지·닫기</span>
       <button class="btn fsclose" id="fsclose">닫기</button>
     </div>
     <div class="transport">
@@ -1005,8 +1002,8 @@ const needFrames = ()=>Math.ceil(tx.K*1.02/tx.G);
 function updateEta(){ if(tx) $('s-time').textContent='약 '+fmtSec(Math.max(1,Math.ceil(needFrames()/+$('fps').value))); }
 
 // ---- big files: sent as 10 MB parts, each a transfer of its own; the phone keeps the parts and joins them ----
-const QP=new URLSearchParams(location.search), SPLIT_SZ=(+QP.get('splitmb')||10)*1048576, SPLIT_MIN=2*SPLIT_SZ, REST_S=QP.has('rest')?+QP.get('rest'):30;   // splitmb/rest: test overrides
-let split=null, resting=null, autoNext=localStorage.getItem('qr-autonext')!=='0';
+const QP=new URLSearchParams(location.search), SPLIT_SZ=(+QP.get('splitmb')||10)*1048576, SPLIT_MIN=2*SPLIT_SZ;   // splitmb: test override
+let split=null;
 function sourceKey(){
   if(calib) return 'calib';
   if(bigText!==null) return 'T'+bigText.length+':'+crc32(enc.encode(bigText.slice(0,4096)));
@@ -1028,15 +1025,14 @@ async function makeSplit(src,key){
 function partSource(){ const a=split.cur*SPLIT_SZ;
   return {name:`${split.name}.${String(split.cur+1).padStart(3,'0')}`, data:split.data.subarray(a,a+SPLIT_SZ)}; }
 function renderParts(){
-  $('parts').hidden=!split; if(!split) return;
+  $('parts').hidden=!split; $('fshint').textContent=split?`조각 ${split.cur+1}/${split.n} · → 다음 조각 · ← 이전 · Space 정지·닫기`:'Space 정지·닫기'; if(!split) return;
   $('partshead').textContent=`큰 파일 · ${fmtBytes(SPLIT_SZ)} 조각 ${split.n}개`;
-  $('autonext').checked=autoNext;
   $('pfrom').max=$('pto').max=split.n; $('pfrom').value=split.from+1; $('pto').value=split.to+1;
   const box=$('partchips'); box.innerHTML='';
   for(let i=0;i<split.n;i++){ const b=document.createElement('button'); b.type='button'; b.textContent=i+1;
     b.className=(i===split.cur?'cur ':'')+(split.sent.has(i)?'sent ':'')+(i<split.from||i>split.to?'out':''); b.title=split.sent.has(i)?'보낸 조각':'';
     b.onclick=()=>choosePart(i); box.append(b); }
-  $('partshint').textContent=(autoNext?`조각마다 끝나면 ${REST_S}초 쉬고 범위 안의 다음 조각으로 넘어가요.`:'번호를 눌러 보낼 조각을 고르세요.')+' 모니터 두 대면 창을 하나 더 열어 범위를 나눠 맡기세요.';
+  $('partshint').textContent='조각은 폰이 다 받을 때까지 계속 재생돼요. 폰에 "받음"이 뜨면 → 키(다음 조각)를 누르세요. ← 이전 조각 · Space 정지. 모니터 두 대면 창을 하나 더 열어 범위를 나눠 맡기세요.';
 }
 // send range: two windows on two monitors can each take half (1~5 here, 6~10 there) for two phones at once
 function setRange(){ if(!split) return;
@@ -1044,25 +1040,8 @@ function setRange(){ if(!split) return;
   split.from=a-1; split.to=b-1; renderParts();
   if(split.cur<split.from||split.cur>split.to) choosePart(split.from); }
 $('pfrom').onchange=setRange; $('pto').onchange=setRange;
-$('autonext').onchange=e=>{ autoNext=e.target.checked; localStorage.setItem('qr-autonext',autoNext?'1':'0'); renderParts(); };
-async function choosePart(i){ if(!split) return; cancelRest(); const was=playing; stopPlay(); split.cur=i; renderParts();
+async function choosePart(i){ if(!split) return; const was=playing; stopPlay(); split.cur=i; renderParts();
   const ok=await runPrep(); if(ok&&was) startPlay(); }
-// a part counts as sent after 1.5x the screens it needs (the phone usually finishes by ~1.2x)
-function partPlayed(){
-  split.sent.add(split.cur); stopPlay();
-  if(split.cur+1>split.to){ setFs(false); renderParts(); $('prepinfo').className='hint'; $('prepinfo').textContent=`조각 ${split.from===split.to?split.from+1:`${split.from+1}~${split.to+1}`} 보내기 완료. 폰에 남은 조각이 있으면 그 번호를 눌러 다시 보내세요.`; return; }
-  startRest(split.cur+1);
-}
-function startRest(next){
-  const until=Date.now()+REST_S*1000; split.cur=next; renderParts();
-  const ready=runPrep();   // the next part is made during the break, hidden under the cover
-  $('rest').hidden=false; $('resttxt').textContent=`휴식 · 다음 조각 ${next+1}/${split.n}`;
-  const step=async()=>{ const left=Math.ceil((until-Date.now())/1000); $('restsec').textContent=Math.max(0,left);
-    if(left>0){ resting.t=setTimeout(step,250); return; }
-    const ok=await ready; if(!resting) return; cancelRest(); if(ok) startPlay(); };
-  resting={t:null}; step();
-}
-function cancelRest(){ if(!resting) return; clearTimeout(resting.t); resting=null; $('rest').hidden=true; }
 
 async function prepare(){
   invalidateExport();
@@ -1203,7 +1182,7 @@ function showFrame(f){
   $('counter').innerHTML=`${n} <small>/ ~${need}</small>`;
   $('sbar').style.width=Math.min(100,100*n/need)+'%';
   updateTag();
-  if(split && autoNext && playing && !resting && n>=Math.ceil(need*1.5)) partPlayed();
+  if(split && playing && n>=Math.ceil(need*1.5) && !split.sent.has(split.cur)){ split.sent.add(split.cur); renderParts(); }   // only marks the button
 }
 // 1 device px per module doesn't survive screen capture/VDI compression — say so instead of silently failing
 function updateTag(){
@@ -1244,7 +1223,7 @@ function startPlay(){ if(!tx) return; playing=true; setPlayUI(true); drawTimes=[
   timer=setInterval(()=>{ if(performance.now()-lastRaf>300) tick(); },1000/+$('fps').value); }
 function stopPlay(){ playing=false; setPlayUI(false); if(rafId){cancelAnimationFrame(rafId);rafId=null;} if(timer){clearInterval(timer);timer=null;} if(pumpT){clearTimeout(pumpT);pumpT=null;} }
 // one button (and Space): start = fullscreen + play; while playing = stop + leave fullscreen
-function togglePlay(){ if(resting){ cancelRest(); setFs(false); return; } if(playing){ stopPlay(); setFs(false); } else { setFs(true); startPlay(); } }
+function togglePlay(){ if(playing){ stopPlay(); setFs(false); } else { setFs(true); startPlay(); } }
 $('play').onclick=togglePlay;
 function setFs(on){ document.body.classList.toggle('fs',on); requestAnimationFrame(()=>{ if(shown) fitDraw(shown); }); }
 $('fsclose').onclick=()=>setFs(false);
@@ -1253,6 +1232,10 @@ document.addEventListener('keydown',e=>{
   const tag=(e.target.tagName||'').toLowerCase(); if(tag==='input'||tag==='textarea'||tag==='select') return;
   if(e.key==='Escape') setFs(false);
   if(e.key===' '&&tx){ e.preventDefault(); togglePlay(); }
+  // big file: → / ← move to the next / previous part within this window's range, playing on if it was
+  if(split&&(e.key==='ArrowRight'||e.key==='ArrowLeft')&&!preparing){ e.preventDefault();
+    const to=e.key==='ArrowRight'?Math.min(split.to,split.cur+1):Math.max(split.from,split.cur-1);
+    if(to!==split.cur) choosePart(to); else if(e.key==='ArrowRight'){ $('prepinfo').className='hint'; $('prepinfo').textContent='범위의 마지막 조각이에요.'; } }
 });
 
 // ---------- DECODER ----------
@@ -1469,8 +1452,6 @@ function scan(){
   if(!scanning) return;
   noteFrameGap();
   try{
-    if(Date.now()<rxRestUntil){ $('camhint').className='hint'; $('camhint').textContent=`휴식 ${Math.ceil((rxRestUntil-Date.now())/1000)}초 · 폰을 그대로 두세요.`; nextFrame(); return; }
-    if(rxRestUntil){ rxRestUntil=0; $('camhint').textContent='다음 조각을 기다리는 중…'; }
     const vw=video.videoWidth, vh=video.videoHeight;
     const ent = wkReady ? idleWorker() : null;
     let busy = wkReady ? !ent : mainBusy;
@@ -1842,7 +1823,6 @@ async function keepLast(name,blob){ if(!blob||blob.size>300*1048576) return; con
   try{ await lastIO('readwrite',v); showLast(v); }catch(e){} }
 if(!isSend()&&window.indexedDB) lastIO('readonly').then(showLast).catch(()=>{});
 // ---- big-file parts, kept in this browser (IndexedDB) until all are in ----
-let rxRestUntil=0;
 async function kv(op,key,val){ const db=await lastDb(); return new Promise((ok,no)=>{ const t=db.transaction('kv',op==='get'?'readonly':'readwrite'), st=t.objectStore('kv');
   const q=op==='get'?st.get(key):op==='put'?st.put(val,key):st.delete(key); q.onsuccess=()=>ok(q.result); q.onerror=()=>no(q.error); }); }
 function showSplit(rec){
@@ -1866,8 +1846,7 @@ async function gotPart(sp,blob){
   catch(e){ $('rnote').textContent='조각을 보관하지 못했어요(기기 저장 공간 부족?). 공간을 비우고 다시 받으세요.'; resetRx(); return; }
   showSplit(rec);
   if(rec.got.length>=rec.n){ await joinParts(rec); return; }
-  rxRestUntil=Date.now()+20000;   // the PC rests 30 s after each part: the phone stops reading meanwhile
-  $('rnote').textContent=`조각 ${sp.i+1}/${sp.n} 받음 · 쉬었다가 다음 조각을 받아요.`;
+  $('rnote').textContent=`조각 ${sp.i+1}/${sp.n} 받음 · PC에서 → 키로 다음 조각을 트세요.`;
   if(navigator.vibrate) navigator.vibrate(40);
 }
 // parts out of this phone as one ZIP (stored): the part files plus manifest.json (id, name, size, count,
