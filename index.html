@@ -862,14 +862,14 @@ function syncPresets(){
   $('presets').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.ver===v&&b.dataset.ec===e&&b.dataset.grid===g&&b.dataset.fps===f));
 }
 function staleNote(){ invalidateExport(); if(tx){ $('prepinfo').textContent='설정 변경됨 — QR을 다시 만드세요.'; $('prepinfo').className='hint'; } }
-// 화면 읽기: the grid is fitted to this screen. Each QR cell must stay 2 screen pixels (the remote-desktop
-// stream blurs single pixels), so the version × grid that carries the most per screen at 2 px is chosen.
+// 화면 읽기: V40, with the grid fitted to this screen. Each QR cell must stay 2 screen pixels (the remote-desktop
+// stream blurs single pixels), so the largest V40 grid that fits at 2 px is chosen.
 function fitScreenPreset(){
   const b=document.querySelector('#presets button[data-px="1"]'); if(!b) return;
   const dpr=window.devicePixelRatio||1, sw=screen.width*dpr*0.97, sh=(screen.height-100)*dpr, PX=2, GAP=6, Q=4;   // 100: room for the counter and bar in fullscreen
   const grids=[...$('grid').options].map(o=>o.value.split('x').map(Number));
   let best=null;
-  for(let v=25;v<=40;v++){ const N=17+4*v, B=blockSize(v,'L');
+  for(const v of [40]){ const N=17+4*v, B=blockSize(v,'L');
     for(const [c,r] of grids){ if((c*N+(c-1)*GAP+2*Q)*PX>sw||(r*N+(r-1)*GAP+2*Q)*PX>sh) continue;
       const score=c*r*B; if(!best||score>best.score*1.01||(score>=best.score*0.99&&c*r<best.c*best.r)) best={v,c,r,score}; } }
   if(!best) return;   // too small a screen: keep the default
