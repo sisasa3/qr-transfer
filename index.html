@@ -832,7 +832,12 @@ function qrEncode(text,ver,ec,mask){
 // stream = metaLen u16 · meta JSON {name,size,gz,crc,sha} · payload (gzip or raw), zero-padded to K·B
 const HDR=18, TRAIL=4;
 const QR_CAP={L:{10:395,15:758,20:1249,25:1853,30:2520,40:4296}, M:{10:311,15:600,20:970,25:1451,30:1994,40:3391}}; // alphanumeric chars
-function blockSize(ver,ec){ let n=HDR+TRAIL+1; while(MAGIC.length+1+b45len(n+1)<=QR_CAP[ec][ver]) n++; return n-HDR-TRAIL; }
+// alphanumeric capacity of any version (the table above covers the menu's versions; same formula as the encoder)
+function qrCap(ver,ec){ if(QR_CAP[ec][ver]) return QR_CAP[ec][ver];
+  let raw=(16*ver+128)*ver+64; if(ver>=2){ const na=(ver/7|0)+2; raw-=(25*na-10)*na-55; if(ver>=7) raw-=36; }
+  const bits=((raw>>3)-QR_BLK[ec][ver]*QR_ECC[ec][ver])*8-4-(ver<10?9:ver<27?11:13);
+  return Math.floor(bits/11)*2+(bits%11>=6?1:0); }
+function blockSize(ver,ec){ const cap=qrCap(ver,ec); let n=HDR+TRAIL+1; while(MAGIC.length+1+b45len(n+1)<=cap) n++; return n-HDR-TRAIL; }
 
 // ---------- SENDER ----------
 let tx=null, seq=0, shown=null, queue=[], playing=false, timer=null, pumpT=null, drawTimes=[], calib=null, modPx=0;
@@ -857,7 +862,23 @@ function syncPresets(){
   $('presets').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.ver===v&&b.dataset.ec===e&&b.dataset.grid===g&&b.dataset.fps===f));
 }
 function staleNote(){ invalidateExport(); if(tx){ $('prepinfo').textContent='설정 변경됨 — QR을 다시 만드세요.'; $('prepinfo').className='hint'; } }
-$('presets').querySelectorAll('button').forEach(b=>b.onclick=()=>{ $('ver').value=b.dataset.ver; $('ec').value=b.dataset.ec; $('grid').value=b.dataset.grid; setFps(b.dataset.fps); syncPresets(); staleNote(); });
+// 화면 읽기: the grid is fitted to this screen. Each QR cell must stay 2 screen pixels (the remote-desktop
+// stream blurs single pixels), so the version × grid that carries the most per screen at 2 px is chosen.
+function fitScreenPreset(){
+  const b=document.querySelector('#presets button[data-px="1"]'); if(!b) return;
+  const dpr=window.devicePixelRatio||1, sw=screen.width*dpr*0.97, sh=(screen.height-100)*dpr, PX=2, GAP=6, Q=4;   // 100: room for the counter and bar in fullscreen
+  const grids=[...$('grid').options].map(o=>o.value.split('x').map(Number));
+  let best=null;
+  for(let v=25;v<=40;v++){ const N=17+4*v, B=blockSize(v,'L');
+    for(const [c,r] of grids){ if((c*N+(c-1)*GAP+2*Q)*PX>sw||(r*N+(r-1)*GAP+2*Q)*PX>sh) continue;
+      const score=c*r*B; if(!best||score>best.score*1.01||(score>=best.score*0.99&&c*r<best.c*best.r)) best={v,c,r,score}; } }
+  if(!best) return;   // too small a screen: keep the default
+  if(![...$('ver').options].some(o=>+o.value===best.v)) $('ver').add(new Option(`V${best.v} · ${17+4*best.v}칸`,String(best.v)));
+  b.dataset.ver=String(best.v); b.dataset.grid=`${best.c}x${best.r}`;
+  b.querySelector('small').innerHTML=`V${best.v} · L<br>${best.c*best.r}장 · ${b.dataset.fps}/초 · VDI`;
+}
+fitScreenPreset();
+$('presets').querySelectorAll('button').forEach(b=>b.onclick=()=>{ if(b.dataset.px) fitScreenPreset(); $('ver').value=b.dataset.ver; $('ec').value=b.dataset.ec; $('grid').value=b.dataset.grid; setFps(b.dataset.fps); syncPresets(); staleNote(); });
 $('ver').onchange=$('ec').onchange=$('grid').onchange=()=>{ syncPresets(); staleNote(); };
 $('fps').oninput=()=>{ setFps($('fps').value); syncPresets(); };
 $('fps2').oninput=()=>{ setFps($('fps2').value); syncPresets(); };
