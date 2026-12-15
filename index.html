@@ -300,9 +300,9 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
         <button type="button" data-ver="30" data-ec="L" data-grid="3x2" data-fps="10" aria-pressed="true"><b>카메라 고속</b><small>V30 · L<br>6장 · 10/초</small></button>
         <button type="button" data-ver="30" data-ec="L" data-grid="4x2" data-fps="12" aria-pressed="false"><b>카메라 최대</b><small>V30 · L<br>8장 · 12/초</small></button>
         <button type="button" data-ver="30" data-ec="L" data-grid="4x2" data-fps="20" aria-pressed="false"><b>쿨러</b><small>V30 · L<br>8장 · 20/초 · 폰 쿨러</small></button>
-        <button type="button" data-ver="40" data-ec="L" data-grid="5x2" data-fps="10" data-px="1" aria-pressed="false"><b>화면 읽기</b><small>V40 · L<br>10장 · 10/초 · VDI</small></button>
+        <button type="button" data-ver="40" data-ec="L" data-grid="5x2" data-fps="15" data-px="1" aria-pressed="false"><b>화면 읽기</b><small>V40 · L<br>10장 · 15/초 · VDI</small></button>
       </div>
-      <p class="hint"><b style="color:var(--ink);font-weight:500">고속</b> 폰 세로 OK · <b style="color:var(--ink);font-weight:500">최대</b> 폰 가로·거치대 · <b style="color:var(--ink);font-weight:500">쿨러</b> 폰 쿨러 부착 시 · <b style="color:var(--ink);font-weight:500">화면 읽기</b> 같은 PC의 VDI 창. 포착률이 90% 밑이면 속도를 내리세요.</p>
+      <p class="hint"><b style="color:var(--ink);font-weight:500">고속</b> 폰 세로 OK · <b style="color:var(--ink);font-weight:500">최대</b> 폰 가로·거치대 · <b style="color:var(--ink);font-weight:500">쿨러</b> 폰 쿨러 부착 시 · <b style="color:var(--ink);font-weight:500">화면 읽기</b> 같은 PC의 VDI 창. 포착률이 90% 밑이면 속도를 내리세요(화면 읽기: 15 → 12 → 10).</p>
       <div class="detail" id="detail" hidden>
         <label class="field">QR 버전
           <select id="ver">
@@ -1516,16 +1516,20 @@ function scan(){
     if(Date.now()-dbgT>500){ dbgT=Date.now();
       const now=performance.now(); decTimes=decTimes.filter(t=>t>now-2000); stutters=stutters.filter(x=>x.t>now-10000);
       const nw=readyWorkers().length;
-      if(src==='cam'&&rx.sid&&!rx.done&&rx.t0&&rx.dec&&Date.now()-rx.t0>3000){
+      if((src==='cam'||src==='screen')&&rx.sid&&!rx.done&&rx.t0&&rx.dec&&Date.now()-rx.t0>3000){
         // average decode rate over the whole receive (the peak overstates a phone that heats up)
         const hs=rx.hs||(rx.hs={sum:0,n:0,ms0:0,msN:0,hist:[],warn:0});
-        hs.sum+=decTimes.length/2; hs.n++; avgDec=hs.sum/hs.n;
+        hs.n++; if(src==='cam'){ hs.sum+=decTimes.length/2; avgDec=hs.sum/hs.n; }   // the send-speed advice is for the camera only
         if(Date.now()-rx.t0<10000){ hs.ms0+=decMs; hs.msN++; }   // per-scene decode time while still cool
         // capture over the last 6 s: QRs read / QRs shown in that span
         hs.hist.push([Date.now(),rx.dec.seeds.size,rx.seedMax]); while(hs.hist.length&&hs.hist[0][0]<Date.now()-6000) hs.hist.shift();
         const a=hs.hist[0], z=hs.hist[hs.hist.length-1], shown=z[2]-a[2], cap=shown>40?(z[1]-a[1])/shown:1;
         const slow=hs.msN>3&&decMs>1.3*(hs.ms0/hs.msN);
-        if(Date.now()-rx.t0>10000&&cap<0.7){ const w=slow?2:1; if(hs.warn!==w){ hs.warn=w;
+        if(src==='screen'){   // screen read: the remote desktop drops changes past its limit; the fix is the speed
+          if(Date.now()-rx.t0>8000&&cap<0.85){ if(!hs.warn){ hs.warn=1; hint(`포착률 ${Math.round(cap*100)}% · 원격 화면이 못 따라와요. 송신 속도를 12나 10으로 내리세요.`,true); } }
+          else if(cap>=0.9&&hs.warn){ hs.warn=0; hint('다시 잘 읽고 있어요.'); }
+        }
+        else if(Date.now()-rx.t0>10000&&cap<0.7){ const w=slow?2:1; if(hs.warn!==w){ hs.warn=w;
             hint(slow?`포착률 ${Math.round(cap*100)}% · 폰이 뜨거워요. 식히거나 송신을 초당 15장으로.`
                      :`포착률 ${Math.round(cap*100)}% · 화면이 다 들어오는지, 반사·흔들림 확인.`,true); } }
         else if(cap>=0.8&&hs.warn){ hs.warn=0; hint('다시 잘 읽고 있어요.'); }
