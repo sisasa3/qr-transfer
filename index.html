@@ -300,7 +300,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
         <button type="button" data-ver="30" data-ec="L" data-grid="3x2" data-fps="10" aria-pressed="true"><b>카메라 고속</b><small>V30 · L<br>6장 · 10/초</small></button>
         <button type="button" data-ver="30" data-ec="L" data-grid="4x2" data-fps="12" aria-pressed="false"><b>카메라 최대</b><small>V30 · L<br>8장 · 12/초</small></button>
         <button type="button" data-ver="30" data-ec="L" data-grid="4x2" data-fps="20" aria-pressed="false"><b>쿨러</b><small>V30 · L<br>8장 · 20/초 · 폰 쿨러</small></button>
-        <button type="button" data-ver="40" data-ec="L" data-grid="5x2" data-fps="15" data-px="1" aria-pressed="false"><b>화면 읽기</b><small>V40 · L<br>10장 · 15/초 · VDI</small></button>
+        <button type="button" data-ver="40" data-ec="L" data-grid="4x3" data-fps="15" data-px="1" aria-pressed="false"><b>화면 읽기</b><small>V40 · L<br>12장 · 15/초 · VDI</small></button>
       </div>
       <p class="hint"><b style="color:var(--ink);font-weight:500">고속</b> 폰 세로 OK · <b style="color:var(--ink);font-weight:500">최대</b> 폰 가로·거치대 · <b style="color:var(--ink);font-weight:500">쿨러</b> 폰 쿨러 부착 시 · <b style="color:var(--ink);font-weight:500">화면 읽기</b> 같은 PC의 VDI 창. 포착률이 90% 밑이면 속도를 내리세요(화면 읽기: 15 → 12 → 10).</p>
       <div class="detail" id="detail" hidden>
@@ -862,23 +862,7 @@ function syncPresets(){
   $('presets').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.ver===v&&b.dataset.ec===e&&b.dataset.grid===g&&b.dataset.fps===f));
 }
 function staleNote(){ invalidateExport(); if(tx){ $('prepinfo').textContent='설정 변경됨 — QR을 다시 만드세요.'; $('prepinfo').className='hint'; } }
-// 화면 읽기: V40, with the grid fitted to this screen. Each QR cell must stay 2 screen pixels (the remote-desktop
-// stream blurs single pixels), so the largest V40 grid that fits at 2 px is chosen.
-function fitScreenPreset(){
-  const b=document.querySelector('#presets button[data-px="1"]'); if(!b) return;
-  const dpr=window.devicePixelRatio||1, sw=screen.width*dpr*0.97, sh=(screen.height-100)*dpr, PX=2, GAP=6, Q=4;   // 100: room for the counter and bar in fullscreen
-  const grids=[...$('grid').options].map(o=>o.value.split('x').map(Number));
-  let best=null;
-  for(const v of [40]){ const N=17+4*v, B=blockSize(v,'L');
-    for(const [c,r] of grids){ if((c*N+(c-1)*GAP+2*Q)*PX>sw||(r*N+(r-1)*GAP+2*Q)*PX>sh) continue;
-      const score=c*r*B; if(!best||score>best.score*1.01||(score>=best.score*0.99&&c*r<best.c*best.r)) best={v,c,r,score}; } }
-  if(!best) return;   // too small a screen: keep the default
-  if(![...$('ver').options].some(o=>+o.value===best.v)) $('ver').add(new Option(`V${best.v} · ${17+4*best.v}칸`,String(best.v)));
-  b.dataset.ver=String(best.v); b.dataset.grid=`${best.c}x${best.r}`;
-  b.querySelector('small').innerHTML=`V${best.v} · L<br>${best.c*best.r}장 · ${b.dataset.fps}/초 · VDI`;
-}
-fitScreenPreset();
-$('presets').querySelectorAll('button').forEach(b=>b.onclick=()=>{ if(b.dataset.px) fitScreenPreset(); $('ver').value=b.dataset.ver; $('ec').value=b.dataset.ec; $('grid').value=b.dataset.grid; setFps(b.dataset.fps); syncPresets(); staleNote(); });
+$('presets').querySelectorAll('button').forEach(b=>b.onclick=()=>{ $('ver').value=b.dataset.ver; $('ec').value=b.dataset.ec; $('grid').value=b.dataset.grid; setFps(b.dataset.fps); syncPresets(); staleNote(); });
 $('ver').onchange=$('ec').onchange=$('grid').onchange=()=>{ syncPresets(); staleNote(); };
 $('fps').oninput=()=>{ setFps($('fps').value); syncPresets(); };
 $('fps2').oninput=()=>{ setFps($('fps2').value); syncPresets(); };
