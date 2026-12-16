@@ -406,10 +406,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
       <p id="wkhint"></p>
     </div>
     <div class="foot">
-      <button type="button" id="selftest">자가 테스트</button>
-      <button type="button" id="hires">4K 끔</button>
       <button type="button" id="lastget" hidden>최근 자료 받기</button>
-      <span id="testinfo"></span>
       <a href="?mode=send">이 기기에서 보내기</a>
     </div>
   </div>
@@ -1305,7 +1302,7 @@ async function decodeImage(canvas,img){
 let stream=null, scanning=false, rx=null, resultBlob=null, resultName='', resultText=null, uiQueued=false;
 let importing=false, testing=false;
 let wkWant=Math.min(8,Math.max(3,+localStorage.getItem('qr-workers')||8)), avgDec=0;
-let hiRes=localStorage.getItem('qr-hires')==='1';   // 1080p unless 4K is turned on: 4K capture heats the phone and wasn't faster in tests
+const hiRes=false;   // 1080p: 4K capture heats the phone and wasn't faster in tests
 const video=$('video'), work=document.createElement('canvas'), wg=work.getContext('2d',{willReadFrequently:true});
 let dbgFrames=0, dbgHits=0, decMs=0, perFrame=0, dbgT=0, mainBusy=false, noBitmap=false, frameNo=0, decTimes=[], lastW=0;
 // ROI: once QRs are found, later frames are cut to the box around them (plus a margin) so the decoder
@@ -1318,9 +1315,6 @@ let adaptK=1, refCnt=0, scCnt=0, scN=0, adaptChgT=0, probeFrom=0, noProbeUntil=0
 const newRx=()=>({sid:null,K:0,B:0,len:0,dec:null,t0:0,done:false,seedMin:Infinity,seedMax:-Infinity,win:[]});
 rx=newRx();
 
-function setHiresUI(){ $('hires').textContent='4K '+(hiRes?'켬':'끔'); }
-setHiresUI();
-$('hires').onclick=()=>{ hiRes=!hiRes; localStorage.setItem('qr-hires',hiRes?'1':'0'); setHiresUI(); if(scanning&&src==='cam'){ stopCam(); $('start').click(); } };
 const WK_TIP={3:'쿨러 없이 오래 받을 때 → 송신 <b>카메라 최대</b>',
   4:'쿨러 없을 때 → 송신 <b>카메라 최대</b>',
   5:'쿨러 부착 → 송신 <b>쿨러</b>',
@@ -1349,7 +1343,7 @@ function setButtons(){
   $('start').textContent = scanning&&src==='cam' ? '카메라 정지' : '카메라 시작';
   $('screen').classList.toggle('primary', canScreen && !(scanning&&src==='screen'));
   $('start').classList.toggle('primary', !canScreen && !(scanning&&src==='cam'));
-  for(const id of ['screen','start','reset','selftest']) $(id).disabled=importing;
+  for(const id of ['screen','start','reset']) $(id).disabled=importing;
   $('qrimport').disabled=importing||testing;
 }
 if(canScreen){ $('screen').hidden=false; setButtons(); $('rname').textContent=IDLE_TEXT(); }
@@ -1734,47 +1728,6 @@ $('qrfiles').onchange=async()=>{
   }
 };
 
-// self-test: render the sender's frames (starting mid-stream, dropping 20%) and run them through the real decoder + LT
-$('selftest').onclick=async()=>{
-  if(testing||importing) return;
-  testing=true;
-  setButtons();
-  try{ await selfTest(); }
-  finally{ testing=false; setButtons(); }
-};
-async function selfTest(){
-  const info=$('testinfo'); info.className='';
-  initWorker();
-  if(!tx){
-    clearBigText(); clearFile(); $('text').value = '자가 테스트용 샘플 텍스트입니다.\n'.repeat(400) + '끝.';
-    if(!await prepare()){ info.textContent='QR 생성 실패'; info.className='err'; return; }
-  }
-  stopCam(); resetRx();
-  for(let i=0;i<50&&wkState==='loading';i++) await new Promise(r=>setTimeout(r,100));
-  const t=Date.now(), limit=Math.ceil(tx.K*3/tx.G)+20, c=document.createElement('canvas'), g=c.getContext('2d',{willReadFrequently:true});
-  let s=1000*tx.G, frames=0, fail=0;
-  while(!rx.done && frames<limit){
-    const f=buildFrame(s); s+=tx.G; frames++;
-    if(Math.random()<0.2) continue;
-    const sc=3, pad=40; c.width=f.cv.width*sc+pad*2; c.height=f.cv.height*sc+pad*2;
-    g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.imageSmoothingEnabled=false; g.drawImage(f.cv,pad,pad,f.cv.width*sc,f.cv.height*sc);
-    let r;
-    if(wkReady) r=await decodeImage(c,g.getImageData(0,0,c.width,c.height));
-    else { // js fallback reads one QR per image: hand it each grid cell
-      r={texts:[]}; const cell=(f.cv.width-8)/tx.c*sc, row=(f.cv.height-8)/tx.r*sc, cc=document.createElement('canvas'), cg=cc.getContext('2d',{willReadFrequently:true});
-      cc.width=Math.ceil(cell)+12*sc; cc.height=Math.ceil(row)+12*sc;
-      for(let k=0;k<tx.G;k++){ cg.fillStyle='#fff'; cg.fillRect(0,0,cc.width,cc.height); cg.drawImage(c,pad+(k%tx.c)*cell,pad+((k/tx.c)|0)*row,cell+8*sc,row+8*sc,0,0,cell+8*sc,row+8*sc); r.texts.push(...decodeMain(cc,cg.getImageData(0,0,cc.width,cc.height))); }
-    }
-    if(r.texts.length<tx.G) fail++;
-    r.texts.forEach(text=>onText(text));
-    if(frames%5===0){ info.textContent=`테스트 중… 프레임 ${frames}`; await new Promise(r=>setTimeout(r,0)); }
-  }
-  if(rx.dec&&rx.dec.settle&&!rx.done) await rx.dec.settle();
-  for(let i=0;i<40&&!rx.done;i++) await new Promise(r=>setTimeout(r,50));
-  const sec=((Date.now()-t)/1000).toFixed(1), eng=wkReady?'wasm':'js';
-  info.textContent = rx.done ? `통과: 프레임 ${frames} (QR ${tx.G}장씩, 20% 버림) · ${eng} · ${sec}초 (일부 실패 ${fail})` : `실패: 복원 ${rx.dec?rx.dec.known:0}/${tx.K} · ${eng} · 디코딩 실패 ${fail}`;
-  info.className = rx.done ? 'ok' : 'err';
-}
 
 const MIME={xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',xlsm:'application/vnd.ms-excel.sheet.macroEnabled.12',xls:'application/vnd.ms-excel',csv:'text/csv',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',doc:'application/msword',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',ppt:'application/vnd.ms-powerpoint',pdf:'application/pdf',zip:'application/zip',txt:'text/plain',json:'application/json',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',hwp:'application/x-hwp',hwpx:'application/hwp+zip'};
 function mimeOf(name){ const m=/\.([a-z0-9]+)$/i.exec(name||''); return (m&&MIME[m[1].toLowerCase()])||'application/octet-stream'; }
