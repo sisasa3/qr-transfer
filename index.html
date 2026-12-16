@@ -210,7 +210,7 @@ kbd{font-family:var(--mono);font-size:11px;font-weight:400;color:#9aa1ae}
 #dimmer{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .6s}
 body.dimmed #dimmer{opacity:.7}
 body[data-src=screen] #recv video{object-fit:contain}
-body:not([data-src=cam]) #recv .rtop{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(14px + env(safe-area-inset-top,0px)) 16px 0}
+#recv .rtop{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(14px + env(safe-area-inset-top,0px)) 16px 0}
 .glass{background:rgba(255,255,255,.9);box-shadow:0 1px 3px rgba(20,24,32,.08);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 #recv .brand{padding:8px 12px;border-radius:10px;font-size:13px}
 #recv .rtop .btn{height:40px;padding:0 14px;font-size:13px;border-color:var(--border)}
@@ -248,9 +248,22 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
 .seg button:disabled{opacity:.35}
 #wkhint{margin:6px 0 0;font-size:12px;line-height:1.5;color:var(--dim)}
 #wkhint b{color:var(--ink);font-weight:500}
-.splitinfo{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;padding:8px 10px;border-radius:10px;background:var(--acc-soft);color:var(--ink)}
-.splitinfo .sbtns{display:flex;gap:10px;flex:none}
-.splitinfo button{border:0;background:none;color:var(--mute);font-size:12px;text-decoration:underline;padding:0;flex:none}
+.splitlist{display:flex;flex-direction:column;gap:6px}
+.sprow{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;padding:8px 10px;border-radius:10px;background:var(--acc-soft);color:var(--ink)}
+.sprow .sptxt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sprow .sbtns{display:flex;gap:10px;flex:none}
+.sprow button{border:0;background:none;color:var(--mute);font-size:12px;text-decoration:underline;padding:0;flex:none}
+/* camera running: keep the picture visible. Only the count, bar and one hint line stay; tap the panel for details */
+body.camon .wkpick, body.camon .foot, body.camon #qrimport, body.camon #screen, body.camon #importinfo{display:none}
+body.camon .rowline{display:none}
+body.camon.more .rowline{display:flex}
+body.camon .big .n{font-size:38px}
+body.camon .big .n small{font-size:16px}
+body.camon .sheet{padding-top:10px}
+body.camon .panel{padding:10px 12px}
+body.camon .sprow .sbtns{display:none}
+body.camon .sprow{padding:5px 8px;font-size:12px}
+body.camon .splitlist .sprow:nth-child(n+3){display:none}
 .sheet .foot{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--dim)}
 .sheet .foot a{color:var(--dim)}
 .sheet .foot button{border:0;background:none;color:var(--dim);padding:0;font-size:12px;text-decoration:underline}
@@ -382,7 +395,7 @@ pre.preview{white-space:pre-wrap;word-break:break-all;background:var(--field);bo
       <div class="bar"><i id="rbar"></i></div>
       <div class="rowline"><span id="rstat"></span><span id="dbg"></span></div>
       <div class="note" id="rnote"></div>
-      <div class="splitinfo" id="splitinfo" hidden><span id="splittxt"></span><span class="sbtns"><button type="button" id="splitexp">내보내기</button><button type="button" id="splitdrop">지우기</button></span></div>
+      <div class="splitlist" id="splitlist" hidden></div>
       <p class="hint" id="camhint"></p>
       <p class="hint" id="importinfo" role="status"></p>
       <div id="done" hidden>
@@ -1344,9 +1357,11 @@ function setButtons(){
   $('screen').classList.toggle('primary', canScreen && !(scanning&&src==='screen'));
   $('start').classList.toggle('primary', !canScreen && !(scanning&&src==='cam'));
   for(const id of ['screen','start','reset']) $(id).disabled=importing;
+  document.body.classList.toggle('camon', scanning&&src==='cam');
   $('qrimport').disabled=importing||testing;
 }
 if(canScreen){ $('screen').hidden=false; setButtons(); $('rname').textContent=IDLE_TEXT(); }
+document.querySelector('#recv .panel').addEventListener('click',e=>{ if(document.body.classList.contains('camon')&&!e.target.closest('button')) document.body.classList.toggle('more'); });
 async function begin(kind, s){
   if(importing){ s.getTracks().forEach(track=>track.stop()); return false; }
   stream=s; src=kind; document.body.dataset.src=kind; roi=null; roiBoxes=[]; frameNo=0; lastFrameAt=0; stutters=[]; adaptChgT=0; probeFrom=0; noProbeUntil=0; adaptK=1; refCnt=0; scCnt=0; scN=0; perFrame=0; decMs=0; decTimes=[];
@@ -1787,26 +1802,38 @@ if(!isSend()&&window.indexedDB) lastIO('readonly').then(showLast).catch(()=>{});
 // ---- big-file parts, kept in this browser (IndexedDB) until all are in ----
 async function kv(op,key,val){ const db=await lastDb(); return new Promise((ok,no)=>{ const t=db.transaction('kv',op==='get'?'readonly':'readwrite'), st=t.objectStore('kv');
   const q=op==='get'?st.get(key):op==='put'?st.put(val,key):st.delete(key); q.onsuccess=()=>ok(q.result); q.onerror=()=>no(q.error); }); }
-function showSplit(rec){
-  if(!rec){ $('splitinfo').hidden=true; return; }
-  const miss=[]; for(let i=0;i<rec.n;i++) if(!rec.got.includes(i)) miss.push(i+1);
-  $('splittxt').textContent=`큰 파일 ${rec.nm} · 조각 ${rec.got.length}/${rec.n}`+(miss.length?` · 남은 ${miss.length>12?miss.slice(0,12).join(', ')+' …':miss.join(', ')}`:'');
-  $('splitinfo').hidden=false; $('splitdrop').onclick=async()=>{ await dropSplit(rec.t); }; $('splitexp').onclick=()=>exportParts(rec.t);
+// several big files can be in progress at once: 'splist' lists their ids; each has 'sp:<id>' and its parts
+async function spIds(){ return (await kv('get','splist'))||[]; }
+async function showSplits(){
+  const box=$('splitlist'); let ids=[]; try{ ids=await spIds(); }catch(e){}
+  const recs=[]; for(const t of ids){ const r=await kv('get','sp:'+t).catch(()=>null); if(r) recs.push(r); }
+  box.innerHTML=''; box.hidden=!recs.length;
+  for(const rec of recs){
+    const miss=[]; for(let i=0;i<rec.n;i++) if(!rec.got.includes(i)) miss.push(i);
+    const row=document.createElement('div'); row.className='sprow';
+    const tx=document.createElement('span'); tx.className='sptxt';
+    tx.textContent=rec.done?`${rec.nm} · 모두 받아 합쳤어요`:`${rec.nm} · ${rec.got.length}/${rec.n} · ${fmtBytes(rec.have||0)}`+(miss.length?` · 남은 ${miss.length>8?rangesText(miss.slice(0,8))+' …':rangesText(miss)}`:'');
+    tx.title=tx.textContent;
+    const bt=document.createElement('span'); bt.className='sbtns';
+    const mk=(label,fn)=>{ const b=document.createElement('button'); b.type='button'; b.textContent=label; b.onclick=()=>fn(b); bt.append(b); };
+    if(rec.done) mk('저장',()=>joinParts(rec,true)); else mk('내보내기',b=>exportParts(rec.t,b));
+    mk('지우기',async()=>{ await dropSplit(rec.t); });
+    row.append(tx,bt); box.append(row);
+  }
 }
 async function dropSplit(t){ try{ const rec=await kv('get','sp:'+t); if(rec) for(let i=0;i<rec.n;i++) await kv('del','sp:'+t+':'+i);
-  await kv('del','sp:'+t); if(await kv('get','spcur')===t) await kv('del','spcur'); }catch(e){} $('splitinfo').hidden=true; }
+  await kv('del','sp:'+t); await kv('put','splist',(await spIds()).filter(x=>x!==t)); }catch(e){} showSplits(); }
 async function storePart(sp,blob){
-  const cur=await kv('get','spcur'); if(cur && cur!==sp.t) await dropSplit(cur);   // a different big file: the old unfinished one goes
-  const rec=await kv('get','sp:'+sp.t)||{t:sp.t,nm:sp.nm,sz:sp.sz,n:sp.n,got:[]};
-  if(!rec.got.includes(sp.i)){ await kv('put','sp:'+sp.t+':'+sp.i,blob); rec.got.push(sp.i); rec.got.sort((a,b)=>a-b); await kv('put','sp:'+sp.t,rec); }
-  await kv('put','spcur',sp.t);
+  const rec=await kv('get','sp:'+sp.t)||{t:sp.t,nm:sp.nm,sz:sp.sz,n:sp.n,got:[],have:0};
+  if(!rec.got.includes(sp.i)){ await kv('put','sp:'+sp.t+':'+sp.i,blob); rec.got.push(sp.i); rec.got.sort((a,b)=>a-b); rec.have=(rec.have||0)+blob.size; await kv('put','sp:'+sp.t,rec); }
+  const ids=await spIds(); if(!ids.includes(sp.t)){ ids.push(sp.t); await kv('put','splist',ids); }
   return rec;
 }
 async function gotPart(sp,blob){
   let rec;
   try{ rec=await storePart(sp,blob); }
   catch(e){ $('rnote').textContent='조각을 보관하지 못했어요(기기 저장 공간 부족?). 공간을 비우고 다시 받으세요.'; resetRx(); return; }
-  showSplit(rec);
+  showSplits();
   if(rec.got.length>=rec.n){ await joinParts(rec); return; }
   $('rnote').textContent=`조각 ${sp.i+1}/${sp.n} 받음 · PC에서 → 키로 다음 조각을 트세요.`;
   if(navigator.vibrate) navigator.vibrate(40);
@@ -1815,9 +1842,9 @@ async function gotPart(sp,blob){
 // SHA-256 per part). Another phone loads it with 'QR 묶음 불러오기' and joins; or join by hand: copy /b name.001+name.002+…
 function rangesText(a){ const o=[]; for(let i=0;i<a.length;){ let j=i; while(j+1<a.length&&a[j+1]===a[j]+1) j++; o.push(j>i?`${a[i]+1}-${a[j]+1}`:`${a[i]+1}`); i=j+1; } return o.join(','); }
 const partName=(nm,i)=>`${nm}.${String(i+1).padStart(3,'0')}`;
-async function exportParts(t){
+async function exportParts(t,b){
   const rec=await kv('get','sp:'+t).catch(()=>null); if(!rec||!rec.got.length) return;
-  const b=$('splitexp'), old=b.textContent; b.textContent='묶는 중…';
+  const old=b.textContent; b.textContent='묶는 중…';
   try{
     const zip=new JSZip(), parts={};
     for(const i of rec.got){ const blob=await kv('get','sp:'+t+':'+i); const u=new Uint8Array(await blob.arrayBuffer());
@@ -1833,10 +1860,10 @@ async function importParts(zip){
     const u=await f.async('uint8array'); const h=await sha256(u);
     if(m.parts[k]&&h&&h!==m.parts[k]){ bad++; continue; }
     rec=await storePart({t:m.t,i,n:m.n,nm:m.nm,sz:m.sz},new Blob([u])); n++; }
-  if(rec){ showSplit(rec); if(rec.got.length>=rec.n) await joinParts(rec); }
+  if(rec){ showSplits(); if(rec.got.length>=rec.n) await joinParts(rec); }
   return {n,bad};
 }
-async function joinParts(rec){
+async function joinParts(rec,saveNow){
   const parts=[]; for(let i=0;i<rec.n;i++){ const b=await kv('get','sp:'+rec.t+':'+i).catch(()=>null); if(!b){ $('rnote').textContent=`조각 ${i+1}이 없어요. 그 조각을 다시 받으세요.`; return; } parts.push(b); }
   const whole=new Blob(parts,{type:mimeOf(rec.nm)});
   if(whole.size!==rec.sz){ $('rnote').textContent='합친 크기가 맞지 않아요. 지우기 후 다시 받으세요.'; return; }
@@ -1849,13 +1876,16 @@ async function joinParts(rec){
   $('rrate').textContent=`완료 · 조각 ${rec.n}개`; $('rleft').textContent='조각마다 체크섬 일치';
   if(navigator.vibrate) navigator.vibrate([40,60,40]);
   stopCam();
-  rec.done=true; kv('put','sp:'+rec.t,rec).catch(()=>{});   // the parts are cleared on the next visit (the joined file still reads from them now)
-  $('splittxt').textContent=`큰 파일 ${rec.nm} · 조각 ${rec.n}개 모두 받아 합쳤어요.`;
+  if(saveNow){ downloadBlob(whole,rec.nm); return; }
+  rec.done=true; await kv('put','sp:'+rec.t,rec).catch(()=>{});   // the parts are cleared on the next visit (the joined file still reads from them now)
+  showSplits();
   keepLast(rec.nm,whole);
   $('done').scrollIntoView({behavior:'smooth',block:'nearest'});
 }
-if(!isSend()&&window.indexedDB) (async()=>{ const t=await kv('get','spcur'); if(!t) return; const rec=await kv('get','sp:'+t);
-  if(!rec){ await kv('del','spcur'); return; } if(rec.done){ await dropSplit(t); return; } showSplit(rec); })().catch(()=>{});
+if(!isSend()&&window.indexedDB) (async()=>{
+  const old=await kv('get','spcur'); if(old){ const ids=await spIds(); if(!ids.includes(old)) ids.push(old); await kv('put','splist',ids); await kv('del','spcur'); }   // from the one-file version
+  for(const t of await spIds()){ const rec=await kv('get','sp:'+t); if(!rec||rec.done) await dropSplit(t); }   // joined last time: parts no longer needed
+  showSplits(); })().catch(()=>{});
 // When the received file can live on the clipboard (text, or a PNG picture), put it there right away.
 // Chrome allows this without a tap while the page is in front; where the browser insists on a tap
 // (Safari, or the page lost focus), the next tap anywhere on the page does it.
