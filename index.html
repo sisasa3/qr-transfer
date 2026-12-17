@@ -1399,9 +1399,18 @@ function camWhy(e){
   if(n==='NotReadableError'||n==='AbortError') return '다른 앱이 카메라를 쓰는 중이에요. 닫고 다시 누르세요.';
   return '카메라를 열 수 없습니다: '+((e&&e.message)||e);
 }
-// phone turned sideways (how it sits on the stand to film the PC): start the camera without a tap
-if(matchMedia('(pointer:coarse)').matches) matchMedia('(orientation: landscape)').addEventListener('change',e=>{
-  if(e.matches && !isSend() && !scanning && !importing && document.visibilityState==='visible') $('start').click(); });
+// phone tipped sideways (how it sits on the stand to film the PC): start the camera without a tap.
+// Read from the motion sensor, not the screen's orientation, so it works with the phone's auto-rotate off:
+// the page stays upright while the camera starts.
+if(matchMedia('(pointer:coarse)').matches && 'DeviceMotionEvent' in window){
+  let side=false, since=0, lastAuto=0;
+  addEventListener('devicemotion',e=>{ const g=e.accelerationIncludingGravity; if(!g||g.x==null) return;
+    const now=Date.now(), flat=Math.abs(g.x)>7 && Math.abs(g.y)<5;
+    if(!flat){ side=false; since=0; return; }
+    if(!since) since=now;
+    if(!side && now-since>400){ side=true;
+      if(!isSend() && !scanning && !importing && document.visibilityState==='visible' && now-lastAuto>3000){ lastAuto=now; $('start').click(); } } });
+}
 $('start').onclick = async ()=>{
   if(scanning){ const was=src; stopCam(); if(was==='cam') return; }
   initWorker();
