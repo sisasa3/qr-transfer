@@ -128,6 +128,9 @@ header.top{display:flex;align-items:center;justify-content:space-between;padding
 .drop.has{border-style:solid}
 .drop svg{color:var(--accent)}
 .parts{display:flex;flex-direction:column;gap:8px}
+.splitcfg{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mute)}
+.splitcfg label{display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--ink)}
+.splitcfg input[type=number]{width:64px;font-family:var(--mono);font-size:12px;padding:5px 6px;border:1px solid var(--border);border-radius:7px;background:var(--panel);color:var(--ink)}
 .parts .head{display:flex;justify-content:space-between;align-items:center}
 .parts label.auto{font-size:12px;color:var(--mute);display:flex;gap:6px;align-items:center;cursor:pointer}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -296,6 +299,7 @@ body.camon .splitlist .sprow:nth-child(n+3){display:none}
       </label>
       <div class="row2"><button type="button" class="btn ghost small" id="clipread">클립보드에서 가져오기</button><button type="button" class="btn ghost small" id="calib" title="무작위 5 MB를 송출해 폰에서 포착률·처리량을 측정">테스트 패턴</button></div>
       <span class="hint" id="cliphint"></span>
+      <div class="splitcfg"><label><input type="checkbox" id="spon"> 조각 나누기</label><span id="spmbwrap"><input type="number" id="spmb" min="1" max="1000" step="1"> MB씩</span></div>
     </div>
 
     <button class="btn primary prepbtn" id="prep" disabled>QR 만들기</button>
@@ -1017,9 +1021,17 @@ const needFrames = ()=>Math.ceil(tx.K*1.02/tx.G);
 function updateEta(){ if(tx) $('s-time').textContent='약 '+fmtSec(Math.max(1,Math.ceil(needFrames()/+$('fps').value))); }
 
 // ---- big files: sent as 10 MB parts, each a transfer of its own; the phone keeps the parts and joins them ----
-const QP=new URLSearchParams(location.search), SPLIT_SZ=(+QP.get('splitmb')||10)*1048576, SPLIT_MIN=2*SPLIT_SZ;   // splitmb: test override
+// splitting follows the user's own setting only: on/off and the part size (kept in this browser)
+const QP=new URLSearchParams(location.search);
+let spOn=QP.has('splitmb')||localStorage.getItem('qr-spon')!=='0', spMB=+QP.get('splitmb')||+localStorage.getItem('qr-spmb')||10;   // splitmb: test override
+const partBytes=()=>Math.max(1,Math.round(spMB*1048576));
+function setSplitUI(){ $('spon').checked=spOn; $('spmb').value=spMB; $('spmbwrap').style.opacity=spOn?1:.4; $('spmb').disabled=!spOn; }
+setSplitUI();
+$('spon').onchange=()=>{ spOn=$('spon').checked; localStorage.setItem('qr-spon',spOn?'1':'0'); setSplitUI(); staleNote(); };
+$('spmb').onchange=()=>{ spMB=Math.min(1000,Math.max(1,Math.round(+$('spmb').value||10))); localStorage.setItem('qr-spmb',String(spMB)); setSplitUI(); staleNote(); };
 let split=null;
-function sourceKey(){
+function sourceKey(){ return srcKey0()+'|'+(spOn?partBytes():0); }
+function srcKey0(){
   if(calib) return 'calib';
   if(bigText!==null) return 'T'+bigText.length+':'+crc32(enc.encode(bigText.slice(0,4096)));
   const t=$('text').value; if(t.trim()) return 'X'+t.length+':'+crc32(enc.encode(t.slice(0,4096)));
@@ -1033,15 +1045,16 @@ async function makeSplit(src,key){
   }
   // the id comes from the content, so two windows (or PCs) cutting the same file give the parts the same id
   // and phones that each took some of them can pool their parts
-  const tid=(crc32u(data)>>>0).toString(36)+'-'+data.length.toString(36)+'-'+(crc32u(enc.encode(src.name))>>>0).toString(36)+'-'+SPLIT_SZ.toString(36);
-  const n=Math.ceil(data.length/SPLIT_SZ);
-  return {key,name:src.name,data,size:data.length,n,cur:0,sent:new Set(),tid,from:0,to:n-1};
+  const psz=partBytes();
+  const tid=(crc32u(data)>>>0).toString(36)+'-'+data.length.toString(36)+'-'+(crc32u(enc.encode(src.name))>>>0).toString(36)+'-'+psz.toString(36);
+  const n=Math.ceil(data.length/psz);
+  return {key,name:src.name,data,size:data.length,n,psz,cur:0,sent:new Set(),tid,from:0,to:n-1};
 }
-function partSource(){ const a=split.cur*SPLIT_SZ;
-  return {name:`${split.name}.${String(split.cur+1).padStart(3,'0')}`, data:split.data.subarray(a,a+SPLIT_SZ)}; }
+function partSource(){ const a=split.cur*split.psz;
+  return {name:`${split.name}.${String(split.cur+1).padStart(3,'0')}`, data:split.data.subarray(a,a+split.psz)}; }
 function renderParts(){
   $('parts').hidden=!split; $('fshint').textContent=split?`조각 ${split.cur+1}/${split.n} · → 다음 조각 · ← 이전 · Space 정지·닫기`:'Space 정지·닫기'; if(!split) return;
-  $('partshead').textContent=`큰 파일 · ${fmtBytes(SPLIT_SZ)} 조각 ${split.n}개`;
+  $('partshead').textContent=`조각 · ${fmtBytes(split.psz)}씩 ${split.n}개`;
   $('pfrom').max=$('pto').max=split.n; $('pfrom').value=split.from+1; $('pto').value=split.to+1;
   const box=$('partchips'); box.innerHTML='';
   for(let i=0;i<split.n;i++){ const b=document.createElement('button'); b.type='button'; b.textContent=i+1;
@@ -1066,7 +1079,7 @@ async function prepare(){
   if(version!==sourceVersion) return false;
   if(src && !(split&&split.key===key)){
     const tot=src.files?src.files.reduce((a,f)=>a+f.data.length,0):src.data.length;
-    if(tot>SPLIT_MIN){ $('prepinfo').className='hint'; $('prepinfo').textContent='큰 파일 나누는 중…';
+    if(spOn&&tot>partBytes()){ $('prepinfo').className='hint'; $('prepinfo').textContent='조각으로 나누는 중…';
       split=await makeSplit(src,key); if(version!==sourceVersion) return false; src=partSource(); }
     else split=null;
   }
@@ -1386,6 +1399,9 @@ function camWhy(e){
   if(n==='NotReadableError'||n==='AbortError') return '다른 앱이 카메라를 쓰는 중이에요. 닫고 다시 누르세요.';
   return '카메라를 열 수 없습니다: '+((e&&e.message)||e);
 }
+// phone turned sideways (how it sits on the stand to film the PC): start the camera without a tap
+if(matchMedia('(pointer:coarse)').matches) matchMedia('(orientation: landscape)').addEventListener('change',e=>{
+  if(e.matches && !isSend() && !scanning && !importing && document.visibilityState==='visible') $('start').click(); });
 $('start').onclick = async ()=>{
   if(scanning){ const was=src; stopCam(); if(was==='cam') return; }
   initWorker();
